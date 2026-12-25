@@ -1,0 +1,8 @@
+# Current limitations
+
+- Bot win rates are uneven, particularly for spear and bow strategies. Human competitive balance, perceived difficulty and extended live network play need playtesting. No ranked integrity or public matchmaking is intended.
+- The simulation runs at 60 ticks per second. Browser callback rates vary with hardware, focus and load. Long stalls discard local catch-up beyond 125 ms. Tests here used headless Chromium. Physical high-refresh monitors, other engines and low-end laptops remain unverified.
+- Online prediction uses a bounded lead. Late packets cannot amend a committed frame. Corrections can move a fighter visibly or miss a short press. Rooms are memory resident and reconnect requires the same tab. Server restarts and expired disconnects abort unfinished matches without recording a result.
+- CPU results are local and unverified. Only online results are computed by the server. Accounts have no email or password recovery. Training tracks damage since reset or heal, last combo length and estimated recovery advantage on contact. Cancels, subsequent wall impacts and follow-ups may change actual advantage.
+- Keyboard required. Small screens display a desktop notice. Fullscreen and clipboard support depend on the browser and secure context. The game is silent. The generated hit, block and clash clips could not be saved with the available secure transfer tools.
+- Docker, reverse proxy, public TLS and disaster recovery instructions have not been exercised on this host. Docker was unavailable. The Node build, local WebSocket server and SQLite restart were tested. No external deployment occurred.

@@ -1,0 +1,13 @@
+services:
+  pace:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORT:-5173}:5173"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      ORIGIN: ${ORIGIN:-}
+    volumes:
+      - pace-data:/app/data
+volumes:
+  pace-data:

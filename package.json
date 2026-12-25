@@ -1,0 +1,35 @@
+{
+  "name": "pace",
+  "version": "1.0.0",
+  "description": "Pace, a two-player pixel fighting game",
+  "scripts": {
+    "test": "node --import tsx --test tests/*.test.ts",
+    "dev": "tsx server/index.ts --dev",
+    "start": "tsx server/index.ts",
+    "build": "tsc && vite build",
+    "balance": "node --import tsx tools/balance.ts",
+    "test:browser": "tsx tests/browser.ts",
+    "sprites": "node --import tsx tools/sprites.ts"
+  },
+  "type": "module",
+  "dependencies": {
+    "argon2": "^0.45.3",
+    "express": "^5.3.0",
+    "tsx": "^4.23.16",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.22"
+  }
+}

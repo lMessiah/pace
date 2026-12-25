@@ -1,0 +1,10 @@
+node_modules
+data
+dist
+.git
+.agents
+.codex
+.aws
+.env*
+docs
+*.db*
