@@ -8,3 +8,4 @@ dist
 .env*
 docs
 *.db*
+sites

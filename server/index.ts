@@ -1,14 +1,40 @@
 import express from "express";
 import { createServer, type IncomingMessage } from "node:http";
 import { randomInt } from "node:crypto";
+import { networkInterfaces } from "node:os";
 import { WebSocketServer, WebSocket } from "ws";
 import { accounts, identity, limited, record, token } from "./db";
-import { create, roster } from "../shared/sim";
-import { Timeline } from "../shared/transport";
+import { create, roster, normalizeRules } from "../shared/sim";
+import { standardRules, type MatchRules } from "../shared/api";
+import { Timeline, protocol } from "../shared/transport";
+import { stages } from "../shared/stage";
 
 const app = express(),
   server = createServer(app),
-  dev = process.argv.includes("--dev");
+  dev = process.argv.includes("--dev"),
+  lan = process.argv.includes("--lan");
+function privateLanAddress() {
+  return Object.values(networkInterfaces())
+    .flatMap((items) => items || [])
+    .find((item) => {
+      if (item.family !== "IPv4" || item.internal) return false;
+      const octets = item.address.split(".").map(Number);
+      return (
+        octets[0] === 10 ||
+        (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+        (octets[0] === 192 && octets[1] === 168)
+      );
+    })?.address;
+}
+const bindHost = process.env.HOST ||
+  (lan
+    ? privateLanAddress()
+    : "127.0.0.1");
+if (lan && !bindHost) {
+  throw new Error(
+    "No private LAN IPv4 address found. Set HOST to the host computer's LAN address, for example HOST=192.168.1.20 npm run start:lan.",
+  );
+}
 app.disable("x-powered-by");
 if (process.env.TRUST_PROXY === "1") app.set("trust proxy", "loopback");
 function allowed(r: IncomingMessage) {
@@ -22,7 +48,14 @@ function allowed(r: IncomingMessage) {
           r.headers.host)
   );
 }
-app.get("/health", (_r, res) => res.json({ ok: true }));
+let draining = false;
+if (process.env.PACE_RELEASE) {
+  process.on("SIGUSR2", () => { draining = true; });
+  process.on("SIGHUP", () => { draining = false; });
+}
+app.get("/health", (_r, res) => res.json({
+  ok: true, release: process.env.PACE_RELEASE, connections: wss.clients.size, draining,
+}));
 app.use(
   "/api",
   (req, res, next) => {
@@ -64,12 +97,16 @@ type Seat = {
   key: string;
   name?: string;
   id: number;
+  costume: number;
   ready: boolean;
   socket?: WebSocket;
   expiry: number;
 };
 type Room = {
   code: string;
+  stage: number;
+  bestOf: 1 | 3 | 5;
+  ruleset: MatchRules;
   seats: (Seat | null)[];
   line?: Timeline;
   match: number;
@@ -89,6 +126,10 @@ function lobby(r: Room) {
   broadcast(r, {
     type: "lobby",
     code: r.code,
+    stage: r.stage,
+    bestOf: r.bestOf,
+    ruleset: r.ruleset,
+    costumes: r.seats.map((s) => s?.costume || 0),
     names: r.seats.map((s, i) => (s ? s.name || "Guest " + (i + 1) : "")),
     connected: r.seats.map((s) => !!s?.socket),
     ready: r.seats.map((s) => !!s?.ready),
@@ -116,7 +157,7 @@ function remove(r: Room, i: number) {
 }
 const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 server.on("upgrade", (req, socket, head) => {
-  if (req.url !== "/play") {
+  if (draining || req.url !== "/play") {
     if (!dev) socket.destroy();
     return;
   }
@@ -174,8 +215,11 @@ wss.on("connection", (ws, req) => {
     if (!room) {
       if (m.type !== "join" || typeof m.code !== "string")
         return fail("Invalid request");
+      if (m.protocol !== protocol || (process.env.PACE_RELEASE && m.release !== process.env.PACE_RELEASE))
+        return fail("Game updated. Reload this tab.");
       let code = m.code;
       if (!code) {
+        if (m.key) return fail("Reconnect expired");
         do {
           code = Array.from(
             { length: 6 },
@@ -184,6 +228,9 @@ wss.on("connection", (ws, req) => {
         } while (rooms.has(code));
         rooms.set(code, {
           code,
+          stage: 0,
+          bestOf: 3,
+          ruleset: { ...standardRules },
           seats: [null, null],
           match: 0,
           touched: Date.now(),
@@ -207,6 +254,7 @@ wss.on("connection", (ws, req) => {
           key: token(),
           name,
           id: i,
+          costume: 0,
           ready: false,
           socket: ws,
           expiry: 0,
@@ -232,20 +280,54 @@ wss.on("connection", (ws, req) => {
       r.line.game.phase !== "over" &&
       r.seats.every((p) => p?.socket)
     ) {
-      r.line.enqueue(i, m);
+      {
+        const before = r.line.rollbackCount;
+        if (r.line.enqueue(i, m) && r.line.rollbackCount !== before) sync(r);
+      }
     } else if (
       m.type === "select" &&
       (!r.line || r.line.game.phase === "over") &&
       Number.isInteger(m.id) &&
       m.id >= 0 &&
-      m.id < roster.length
+      (m.id < roster.length || (m.id === 9 && r.ruleset.preset === "challenge-master")) &&
+      Number.isInteger(m.stage) &&
+      m.stage >= 0 &&
+      m.stage < stages.length &&
+      (m.bestOf === 1 || m.bestOf === 3 || m.bestOf === 5) && Number.isInteger(m.costume) && m.costume >= 0 && m.costume < 4
     ) {
+      const requestedRules=normalizeRules(m.ruleset);
+      if(requestedRules.bestOf!==m.bestOf) { send(ws,{type:"error",error:"Ruleset and match format disagree"}); return; }
+      const sameRules=JSON.stringify(requestedRules)===JSON.stringify(r.ruleset);
+      // Changing stage invalidates a rival's earlier consent, including
+      // an in-flight ready message referencing a previous stage.
+      if (i === 0 && m.stage !== r.stage) {
+        r.stage = m.stage;
+        if (r.seats[1]) r.seats[1].ready = false;
+      }
+      if (i === 0 && m.bestOf !== r.bestOf) {
+        r.bestOf = m.bestOf;
+        if (r.seats[1]) r.seats[1].ready = false;
+      }
+      if(i===0&&!sameRules){r.ruleset=requestedRules;r.bestOf=requestedRules.bestOf;if(r.seats[1])r.seats[1].ready=false;}
       s.id = m.id;
-      s.ready = m.ready === true;
+      s.costume = m.costume;
+      // Seat 1 cannot choose these values and can still be looking at the
+      // previous lobby snapshot when it presses Ready. Use the room's
+      // authoritative stage/format for that seat.
+      s.ready =
+        m.ready === true &&
+        (i === 1 || (m.stage === r.stage && m.bestOf === r.bestOf));
+      if(i===1&&(!sameRules||m.bestOf!==r.bestOf))s.ready=false;
       r.touched = Date.now();
       if (r.seats.every((p) => p?.ready && p.socket)) {
+        if (r.ruleset.preset === "challenge-master" && (Number(r.seats[0]!.id === 9) + Number(r.seats[1]!.id === 9) !== 1)) {
+          r.seats.forEach((p) => { if (p) p.ready = false; });
+          lobby(r);
+          return;
+        }
+        const matchRules={...r.ruleset,seed:Math.min(0x7fffffff,r.ruleset.seed+r.match)};
         r.line = new Timeline(
-          create(r.seats[0]!.id, r.seats[1]!.id),
+          create(r.seats[0]!.id, r.seats[1]!.id, false, r.stage, r.bestOf, r.seats.map((p) => p!.costume), undefined, matchRules),
           ++r.match,
         );
         r.seats.forEach((p) => (p!.ready = false));
@@ -276,7 +358,7 @@ function frame() {
     const g = t.game;
     if (g.phase === "over") {
       r.seats.forEach((s, i) => {
-        if (s?.name)
+        if (s?.name && g.ruleset.preset === "standard")
           try {
             record(s.name, "online", s.id, g.winner === i, g.p[i].stats);
           } catch {
@@ -299,6 +381,10 @@ setInterval(() => {
 }, 5);
 server.listen(
   Number(process.env.PORT || 5173),
-  process.env.HOST || "127.0.0.1",
-  () => console.log("Pace listening", server.address()),
+  bindHost,
+  () => {
+    const port = Number(process.env.PORT || 5173);
+    console.log("Pace listening", server.address());
+    if (lan) console.log(`LAN address: http://${bindHost}:${port}`);
+  },
 );

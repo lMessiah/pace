@@ -3,7 +3,7 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${PORT:-5173}:5173"
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-5173}:5173"
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       ORIGIN: ${ORIGIN:-}

@@ -3,3 +3,21 @@ dist
 data
 .env
 *.db*
+sites/
+.tmp/
+
+# Local deployment records, previews, credentials and database snapshots
+/PROGRESS.md
+/.playwright-mcp/
+/.aws/
+/.codex/
+/.agents/
+.env.*
+!.env.example
+*.sqlite*
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+/docs/screens/*

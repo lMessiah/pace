@@ -4,19 +4,53 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import argon2 from "argon2";
 import type { Express, Request } from "express";
+import { roster } from "../shared/sim";
 
 const file = process.env.DB_PATH || "data/pace.db";
 mkdirSync(dirname(file), { recursive: true });
 const db = new DatabaseSync(file);
 db.exec("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;");
-if (!db.prepare("PRAGMA user_version").get()!.user_version)
+const version = Number(db.prepare("PRAGMA user_version").get()!.user_version);
+if (version > 2) throw Error("Database requires a newer release of Pace");
+if (!version)
   db.exec(`
 BEGIN;
 CREATE TABLE users(name TEXT PRIMARY KEY COLLATE NOCASE,password TEXT NOT NULL,cpu TEXT NOT NULL DEFAULT '{}',online TEXT NOT NULL DEFAULT '{}');
 CREATE TABLE sessions(token TEXT PRIMARY KEY,name TEXT REFERENCES users(name),expires INTEGER NOT NULL);
 CREATE INDEX expiry ON sessions(expires);
-PRAGMA user_version=1;
+PRAGMA user_version=2;
 COMMIT;`);
+
+if (version === 1) {
+  // Preserve all v1 stats for offline inspection. Fighter IDs now identify
+  // different characters, so only comparable lifetime counters carry forward.
+  const transfer = (raw: string) => {
+    const stats = JSON.parse(raw);
+    const counters =
+      "games wins streak best dealt received sword combos blocks breaks techs".split(
+        " ",
+      );
+    return JSON.stringify(
+      Object.fromEntries(counters.map((key) => [key, stats[key]])),
+    );
+  };
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec("CREATE TABLE stats_v1 AS SELECT name,cpu,online FROM users");
+    const save = db.prepare("UPDATE users SET cpu=?, online=? WHERE name=?");
+    for (const row of db.prepare("SELECT * FROM stats_v1").iterate()) {
+      save.run(
+        transfer(String(row.cpu)),
+        transfer(String(row.online)),
+        row.name,
+      );
+    }
+    db.exec("PRAGMA user_version=2; COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
 
 export const token = () => randomBytes(32).toString("hex");
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -62,7 +96,7 @@ export function record(
   add("wins" + id, +won);
   totals.streak = won ? (totals.streak || 0) + 1 : 0;
   totals.best = Math.max(totals.best || 0, totals.streak);
-  for (const key of "dealt received sword spear hook fired landed caught blocks breaks clanks techs combos corner swordUses spearUses hookUses swordDamage spearDamage hookDamage bowDamage".split(
+  for (const key of "dealt received sword combos sweet escapes blocks breaks techs".split(
     " ",
   )) {
     const n = stats[key];
@@ -111,9 +145,11 @@ export function accounts(app: Express) {
       name &&
       Number.isInteger(id) &&
       id >= 0 &&
-      id < 6 &&
+      id < roster.length &&
       typeof won === "boolean" &&
-      stats
+      stats &&
+      typeof stats === "object" &&
+      !Array.isArray(stats)
     ) {
       record(name, "cpu", id, won, stats);
       res.json(profile(name));

@@ -1,0 +1,219 @@
+import type { Blade, Fighter, Point } from "./api";
+
+export const bladeRadius = 1.5;
+export const shieldRadius = 20;
+export const bladeLength = 29;
+type Circle = Point & { r: number };
+export const round = (n: number) => Math.round(n * 1000) / 1000;
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+function attack(
+  startup: number,
+  active: number,
+  recovery: number,
+  damage: number,
+  angle: number,
+  lag: number,
+  from: number,
+  to: number,
+  force = 1,
+) {
+  return { startup, active, recovery, damage, angle, lag, from, to, force };
+}
+// from and to are local screen-space blade angles, positive clockwise.
+// angle is launch elevation, positive upward and relative to hit side.
+export const moves: Record<string, ReturnType<typeof attack>> = {
+  crescent: attack(5, 1, 6, 12, 49, 0, 170, 90, 1.1),
+  jab: attack(4, 3, 9, 5, 24, 0, -38, 30, 1.04),
+  second: attack(4, 3, 10, 5, 24, 0, 30, -40, 1.04),
+  third: attack(6, 4, 17, 9, 39, 0, -74, 28, 1.04),
+  forward: attack(8, 4, 15, 11, 35, 0, -56, 31, 1.05),
+  up: attack(7, 6, 16, 9, 87, 0, 8, -148, 1.62),
+  low: attack(5, 3, 12, 7, 20, 0, -8, 14, 1.04),
+  rush: attack(8, 6, 21, 12, 50, 0, 24, -58, 1.05),
+  nair: attack(3, 8, 14, 8, 45, 6, -112, 248, 1.04),
+  fair: attack(4, 5, 17, 10, 50, 7, -73, 63, 1.05),
+  bair: attack(5, 4, 19, 13, 30, 9, -120, -220, 1.05),
+  // The broader 180° sweep is authored here so the drawn blade and swept
+  // collision use the same pose endpoints throughout the whole arc.
+  uair: attack(4, 6, 15, 9, 87, 7, -8, -188, 1.02),
+  dair: attack(7, 5, 22, 14, 82, 8, 53, 124, 0.75),
+};
+export function crescentPosition(arc: NonNullable<Fighter["crescent"]>, t: number) {
+  const cut = moves.crescent;
+  const phase = Math.PI * t / (cut.startup + cut.active + cut.recovery);
+  const reach = Math.sin(phase);
+  // Bow out on the ascent and through on the descent. The lateral offset
+  // vanishes at impact, even for point-blank confirms.
+  const bend = Math.sin(phase * 2);
+  const side = Math.sign(arc.targetX - arc.x) || 1;
+  return {
+    x: round(arc.x + (arc.targetX - arc.x) * reach - side * 11 * bend),
+    y: round(arc.y + (arc.targetY - arc.y - 23) * reach - 7 * bend),
+  };
+}
+// Head and trunk follow the same stance offsets as the pixel rig.
+export function stance(f:Fighter){
+ const s=f.state
+ const gale=(f.id===7||f.id===9)&&s==="dash"&&f.move==="gale"
+ const dip=gale?5:f.duck?9:s==="land"||s==="tech"?Math.min(7,f.left*2):0
+ const lean=gale?9:s==="dash"||s==="run"?4:s==="crouch"?2:s==="hit"?-3:s==="attack"?Math.round(f.face*(f.blade.hand.x-f.x)*.3):0
+ const spin=s==="hit"&&f.power>=3.8&&f.platform<0?Math.floor(f.t/5)%4:0
+ return {dip,lean,spin}
+}
+export function hurt(f:Fighter):Circle[]{
+ const {x,y,face}=f,{dip,lean,spin}=stance(f)
+ const body=(dx:number,dy:number,r:number)=>{
+  for(let i=0;i<spin;i++)[dx,dy]=[dy,-dx]
+  return {x:x+face*dx,y:y-15+dy,r}
+ }
+ return [body(lean,-11+dip,5.7),body(lean*.5,-2+dip*.7,6),body(0,9,5.8)]
+}
+// The renderer and simulation consume these same world-space endpoints.
+export function pose(f: Fighter): Blade {
+  const m = moves[f.move];
+  let angle = -33,
+    reach = 8,
+    active = false,
+    origin = f.duck ? 11 : 18;
+  if (f.state === "attack" && m) {
+    const progress = (f.t - m.startup) / m.active;
+    const tilt = f.move === "forward" ? f.tilt * 18 : 0;
+    active = progress > 0 && progress <= 1 && !f.spent;
+    if (progress < 0) {
+      const target=m.from+tilt
+      const start=f.wind+360*Math.round((target-f.wind)/360)
+      angle=lerp(start,target,f.t/m.startup);
+      reach = 7;
+    } else if (progress <= 1) {
+      angle = lerp(m.from, m.to, progress) + tilt;
+      reach =
+        7 +
+        (f.move === "forward" || f.move === "rush" ? 4 : 2) *
+          Math.sin(Math.PI * progress);
+    } else {
+      const k = Math.min(1, (f.t - m.startup - m.active) / m.recovery);
+      const end = m.to + tilt;
+      angle = lerp(
+        end,
+        -33 + 360 * Math.round((end + 33) / 360),
+        k * k * (3 - 2 * k),
+      );
+      reach = 7 + k;
+    }
+  } else {
+    switch (f.state) {
+      case "crouch":
+      case "squat":
+        angle = -10;
+        break;
+      case "walk":
+        angle = -26;
+        break;
+      case "dash":
+      case "run":
+      case "rise":
+        angle = -194;
+        break;
+      case "shield":
+        angle = -80;
+        break;
+      case "hit":
+      case "fall":
+        angle = -64;
+        break;
+      case "victory":
+        angle = -79;
+        break;
+      case "ko":
+        angle = -180;
+        origin = 3;
+        break;
+    }
+  }
+  const rad = (angle * Math.PI) / 180,
+    dx = Math.cos(rad) * f.face,
+    dy = Math.sin(rad);
+  const hand = {
+    x: round(f.x + dx * reach),
+    y: round(f.y - origin + dy * reach),
+  };
+  return {
+    hand,
+    tip: {
+      x: round(hand.x + dx * bladeLength),
+      y: round(hand.y + dy * bladeLength),
+    },
+    active,
+  };
+}
+
+/** Kaze/Karasu compact leading-shoulder capsule, shared by collision and debug view. */
+export const galeShoulderRadius = 7;
+export function galeShoulder(f: Fighter, x = f.x, y = f.y, face = f.face, active = true): Blade {
+  const yy = round(y - 19);
+  return {
+    hand: { x: round(x + face * 2), y: yy },
+    tip: { x: round(x + face * 21), y: yy },
+    active,
+  };
+}
+
+// Earliest time of contact between a linearly swept capsule and moving circle.
+// Evaluate distance in the circle's frame. The closest point cannot approach
+// faster than the faster endpoint. This bounds safe advancement, even at a
+// high relative speed or when the nearest blade region changes mid-step.
+export function sweep(
+  prev: Blade,
+  blade: Blade,
+  before: Circle,
+  after: Circle,
+  radius = bladeRadius,
+) {
+  const ax = prev.hand.x - before.x,
+    ay = prev.hand.y - before.y;
+  const bx = prev.tip.x - before.x,
+    by = prev.tip.y - before.y;
+  const dax = blade.hand.x - after.x - ax,
+    day = blade.hand.y - after.y - ay;
+  const dbx = blade.tip.x - after.x - bx,
+    dby = blade.tip.y - after.y - by;
+  const speed = Math.max(Math.hypot(dax, day), Math.hypot(dbx, dby));
+  let time = 0;
+  for (let n = 0; time <= 1 && n < 96; n++) {
+    const hx = ax + dax * time,
+      hy = ay + day * time;
+    const sx = bx + dbx * time - hx,
+      sy = by + dby * time - hy;
+    const u = Math.min(
+      1,
+      Math.max(0, -(hx * sx + hy * sy) / (sx * sx + sy * sy || 1)),
+    );
+    const dx = hx + u * sx,
+      dy = hy + u * sy;
+    const gap = Math.hypot(dx, dy) - radius - after.r;
+    if (gap < 0.005)
+      return {
+        time,
+        u,
+        x: round(dx + lerp(before.x, after.x, time)),
+        y: round(dy + lerp(before.y, after.y, time)),
+      };
+    if (!speed) return null;
+    time += gap / speed;
+  }
+  return null;
+}
+export function contact(
+  previous: Blade,
+  blade: Blade,
+  before: Circle[],
+  after: Circle[],
+  radius = bladeRadius,
+) {
+  let first: ReturnType<typeof sweep> = null;
+  for (let j = 0; j < after.length; j++) {
+    const result = sweep(previous, blade, before[j], after[j], radius);
+    if (result && (!first || result.time < first.time)) first = result;
+  }
+  return first;
+}

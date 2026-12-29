@@ -1,51 +1,62 @@
-# Headless balance study
+# Sword balance study
 
-2304 seeded Hard vs Hard matches, 0 unfinished at 36,000 ticks. 5542 scored rounds. Live seconds per match 33.6, per scored round 14.0 including replays. 2233 clashes. Ran in 42.4 seconds.
+1296 completed seeded Hard CPU matches, 1 per ordered pairing on each stage. 3194 scored rounds. 0 reached the 26,000 tick harness cap. 0 timeout finishes. Longest observed hit chain 6. Live seconds including freezes averaged 44.6 per match and 18.1 per scored round.
 
-Row win rate against column, mirrors counted on both sides.
+| Win rate | Rei | Aki | Ren | Kaede | Nami | Tsubame | Daigo | Kaze | Iwa | Overall |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Rei | 50% | 62.5% | 68.8% | 56.3% | 75% | 62.5% | 59.4% | 65.6% | 75% | 63.9% |
+| Aki | 37.5% | 50% | 37.5% | 46.9% | 46.9% | 56.3% | 46.9% | 46.9% | 56.3% | 47.2% |
+| Ren | 31.3% | 62.5% | 50% | 65.6% | 68.8% | 59.4% | 59.4% | 56.3% | 56.3% | 56.6% |
+| Kaede | 43.8% | 53.1% | 34.4% | 50% | 46.9% | 50% | 56.3% | 62.5% | 62.5% | 51% |
+| Nami | 25% | 53.1% | 31.3% | 53.1% | 50% | 40.6% | 53.1% | 43.8% | 50% | 44.4% |
+| Tsubame | 37.5% | 43.8% | 40.6% | 50% | 59.4% | 50% | 43.8% | 46.9% | 50% | 46.9% |
+| Daigo | 40.6% | 53.1% | 40.6% | 43.8% | 46.9% | 56.3% | 50% | 59.4% | 71.9% | 51.4% |
+| Kaze | 34.4% | 53.1% | 43.8% | 37.5% | 56.3% | 53.1% | 40.6% | 50% | 53.1% | 46.9% |
+| Iwa | 25% | 43.8% | 43.8% | 37.5% | 50% | 50% | 28.1% | 46.9% | 50% | 41.7% |
 
-| Fighter | Ash | Finch | Rook | Bram | Vesper | Moss | Overall |
-|---|---|---|---|---|---|---|---|
-| Ash | 50% | 55% | 59% | 44% | 36% | 55% | 50% |
-| Finch | 45% | 50% | 57% | 38% | 34% | 59% | 47% |
-| Rook | 41% | 43% | 50% | 30% | 27% | 50% | 40% |
-| Bram | 56% | 62% | 70% | 50% | 52% | 67% | 60% |
-| Vesper | 64% | 66% | 73% | 48% | 50% | 72% | 62% |
-| Moss | 45% | 41% | 50% | 33% | 28% | 50% | 41% |
+| Stage | Rei | Aki | Ren | Kaede | Nami | Tsubame | Daigo | Kaze | Iwa | Live seconds / round |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Courtyard | 72.2% | 33.3% | 50% | 61.1% | 33.3% | 55.6% | 55.6% | 44.4% | 44.4% | 18.9 |
+| Horizon | 72.2% | 61.1% | 66.7% | 44.4% | 38.9% | 44.4% | 44.4% | 44.4% | 33.3% | 19.4 |
+| Moonwell | 66.7% | 44.4% | 72.2% | 55.6% | 33.3% | 44.4% | 50% | 33.3% | 50% | 19.0 |
+| Lotus | 72.2% | 50% | 55.6% | 44.4% | 72.2% | 33.3% | 44.4% | 44.4% | 33.3% | 18.6 |
+| Gateway | 72.2% | 50% | 50% | 33.3% | 50% | 27.8% | 77.8% | 38.9% | 50% | 19.7 |
+| Shogun's Keep | 66.7% | 33.3% | 77.8% | 66.7% | 38.9% | 44.4% | 44.4% | 61.1% | 16.7% | 19.2 |
+| Ashfall Crossing | 77.8% | 50% | 55.6% | 44.4% | 33.3% | 33.3% | 61.1% | 50% | 44.4% | 19.4 |
+| Sunken Ward | 50% | 38.9% | 66.7% | 61.1% | 27.8% | 50% | 72.2% | 55.6% | 27.8% | 18.6 |
+| Red Maple Shrine | 66.7% | 61.1% | 44.4% | 33.3% | 38.9% | 61.1% | 38.9% | 55.6% | 50% | 18.7 |
+| Bell Tower | 77.8% | 38.9% | 50% | 44.4% | 44.4% | 61.1% | 44.4% | 33.3% | 55.6% | 19.3 |
+| Wisteria Pavilion | 61.1% | 50% | 55.6% | 38.9% | 38.9% | 50% | 38.9% | 66.7% | 50% | 19.1 |
+| Mosslight Grotto | 66.7% | 61.1% | 27.8% | 61.1% | 44.4% | 50% | 66.7% | 38.9% | 33.3% | 19.1 |
+| Lantern Current | 38.9% | 33.3% | 66.7% | 77.8% | 33.3% | 61.1% | 38.9% | 44.4% | 55.6% | 19.2 |
+| Bamboo Switchback | 77.8% | 50% | 44.4% | 33.3% | 61.1% | 38.9% | 38.9% | 61.1% | 44.4% | 19.9 |
+| Tidebound Junk | 33.3% | 61.1% | 61.1% | 61.1% | 61.1% | 44.4% | 44.4% | 55.6% | 27.8% | 2.4 |
+| Stillwater Eyrie | 50% | 38.9% | 61.1% | 55.6% | 61.1% | 50% | 61.1% | 22.2% | 50% | 18.9 |
 
-Style win rates across all pairings
-
-- Rush 56%
-- Guard 32%
-- Lance 71%
-- Grab 43%
-- Archer 78%
-- Balanced 52%
-- Counter 49%
-- Mash 19%
-
-Both sides combined. Corner counts damage near walls.
-
-| Measure | Total | Per match |
+| Attack | Starts | Damage |
 |---|---|---|
-| dealt | 906310 | 393.36 |
-| received | 906310 | 393.36 |
-| sword | 15471 | 6.71 |
-| spear | 42659 | 18.52 |
-| hook | 5759 | 2.50 |
-| fired | 21088 | 9.15 |
-| landed | 16088 | 6.98 |
-| caught | 4947 | 2.15 |
-| blocks | 3928 | 1.70 |
-| breaks | 8 | 0.00 |
-| clanks | 1716 | 0.74 |
-| techs | 686 | 0.30 |
-| combos | 4213 | 1.83 |
-| corner | 23821 | 10.34 |
-| swordUses | 39278 | 17.05 |
-| spearUses | 92377 | 40.09 |
-| hookUses | 27543 | 11.95 |
-| swordDamage | 128106 | 55.60 |
-| spearDamage | 483752 | 209.96 |
-| hookDamage | 50595 | 21.96 |
-| bowDamage | 243857 | 105.84 |
+| jab | 13751 | 24509 |
+| second | 4391 | 20783 |
+| third | 4146 | 33587 |
+| forward | 63351 | 316270 |
+| up | 2749 | 15399 |
+| low | 1657 | 5197 |
+| rush | 22332 | 35358 |
+| nair | 3155 | 7867 |
+| fair | 7939 | 14713 |
+| bair | 4969 | 4579 |
+| uair | 931 | 3056 |
+| dair | 239 | 429 |
+
+Damage by move excludes finishing blows on the round transition. Lifetime totals below include them.
+
+| Metric | Total |
+|---|---|
+| dealt | 505675 |
+| received | 505675 |
+| sword | 53567 |
+| combos | 3800 |
+| sweet | 5288 |
+| blocks | 9408 |
+| breaks | 0 |
+| techs | 9292 |
