@@ -257,7 +257,7 @@ function home() {
   bar.innerHTML = "";
   history.replaceState(null, "", "/");
   ui.innerHTML =
-    '<span class="homeVersion">version 1.2.0</span><nav>' +
+    '<span class="homeVersion">version 1.3.1</span><nav>' +
     ["Play Online", "Play CPU", "Training", "Tutorial", "Dojo"]
       .map((s, i) =>
         btn(["online", "cpu", "training", "tutorial", "dojo"][i], icon(i % icons.length) + s, i ? "" : "primary"),
@@ -631,7 +631,10 @@ function play() {
   ui.innerHTML = "";
   damage = combo = adv = 0;
   shieldDummy.reset();
-  ai = enemy===karasuId ? grandmaster(++seed) : bot(pref.level, ++seed);
+  // Vary advanced CPU openings even on the first match after a reload.
+  const cpuSeed = enemy !== karasuId && pref.level >= 2
+    ? Math.floor(Math.random() * 0x100000000) : ++seed;
+  ai = enemy === karasuId ? grandmaster(cpuSeed) : bot(pref.level, cpuSeed);
   game = net?.game || create(selected, enemy, mode === "training", arena, matchRules.bestOf, [pref.costume, (pref.costume + 1) % 4], undefined, matchRules);
   bar.innerHTML =
     '<span id="info"></span><span>' +

@@ -309,3 +309,44 @@ test("boss and playable Karasu can use Gale repeatedly without spending charges"
     }
   }
 });
+
+test("Karasu can return to an expired Gale platform on either side", () => {
+  for (const owner of [0, 1]) {
+    const g = create(owner ? 7 : 9, owner ? 9 : 7, false, 0);
+    g.phase = "fight";
+    const boss = g.p[owner];
+    const surface = { owner, x: 180, y: 100, w: 44 };
+    g.galePlatforms.push(surface);
+    Object.assign(boss, { x: 200, y: 100, platform: g.platforms.length, state: "idle" });
+    g.platforms.push({ ...surface, kind: "gale" });
+    g.masterTeleportNext = 1;
+    step(g, 0, 0);
+    assert.ok(g.masterTeleport);
+    g.masterTeleport.route = 3;
+    assert.equal(g.galePlatforms.length, 0);
+    for (let t = 0; t < 30; t++) step(g, 0, 0);
+    assert.equal(boss.platform, -1);
+    assert.ok(Number.isFinite(boss.y));
+    for (let t = 0; t < 60; t++) step(g, 0, 0);
+    assert.ok(boss.platform >= 0);
+  }
+});
+
+test("Karasu commits to a full jump when chasing a high opponent", () => {
+  const g = create(0, 9, false, 0), ai = grandmaster(91);
+  g.phase = "fight";
+  const [player, boss] = g.p;
+  Object.assign(player, { x: 210, y: 110, platform: -1, state: "fall" });
+  Object.assign(boss, { x: 250, y: g.platforms[0].y, platform: 0, state: "idle" });
+  for (let t = 0; t < 25; t++) {
+    player.y = 110;
+    player.vy = 0;
+    step(g, 0, ai(g, 1));
+    if (g.events.some(e => e.i === 1 && e.type === "jump")) {
+      assert.equal(boss.short, false);
+      assert.ok(boss.vy < -5);
+      return;
+    }
+  }
+  assert.fail("Karasu never launched");
+});

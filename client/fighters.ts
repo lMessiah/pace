@@ -1,4 +1,4 @@
-import {stance} from "../shared/geometry"
+import {finishPose, stance} from "../shared/geometry"
 import { box, line, disc, ink, light, gold, aqua, red, type C } from "./pixel";
 import {
   bladeLength,
@@ -268,6 +268,86 @@ function galeWind(c: C, frame: number, black: boolean) {
     box(c, black ? (n % 2 ? colors[2] : colors[0]) : n % 2 ? "#baffd7" : "#39df91", 6 + Math.cos(a) * 14, -17 + Math.sin(a) * 9, 2, 2);
   }
 }
+function victoryEffects(c: C, id: number, t: number, p: string[]) {
+  const bloom = min(1, t / 18);
+  if (id === 1) {
+    const radius = r(23 * bloom);
+    disc(c, "#81f5ce29", 2, -18, radius);
+    ring(c, "#a9f5ce", 2, -18, radius);
+    for (let k = 0; k < 4; k++) {
+      const a = t * .045 + k * Math.PI / 2;
+      const x = 2 + radius * cos(a), y = -18 + radius * sin(a);
+      box(c, light, x - 2, y, 5);
+      box(c, light, x, y - 2, 1, 5);
+    }
+  } else if (id === 2 || id === 3) {
+    for (let k = 0; k < 12; k++) {
+      const age = (t + k * 11) % 46;
+      const x = (k * 17 % 62) - 31 + 6 * sin(age * .16);
+      const y = id === 2 ? -age : age - 46;
+      if (id === 2) {
+        box(c, age < 15 ? gold : p[2], x, y, 2, 3);
+        box(c, "#ff8c43", x + 1, y - 2);
+      } else {
+        const d = sin(.2 * age) * 3;
+        line(c, k % 2 ? "#f28060" : "#ffbc62", x - d, y, x + d, y + 2, 2);
+        box(c, gold, x, y - 1, 2, 3);
+      }
+    }
+  } else if (id === 4) {
+    for (let k = 0; k < 3; k++) {
+      for (let x = -32; x <= 32; x++) {
+        const y = -4 - 4 * k + sin(x * .12 - t * .13 + k) * (4 + 2 * k);
+        box(c, p[k], x, y, 1, 3);
+        if ((x + t + 35) % 7 < 4) box(c, "#aaffee", x, y);
+      }
+    }
+  } else if (id === 5) {
+    for (let k = 0; k < 5; k++) {
+      const age = (t + k * 13) % 60;
+      const x = age - 32, y = -21 - age * .62 - 8 * sin(k);
+      const flap = 5 * sin(age * .39 + k);
+      for (const d of [-1, 1]) line(c, light, x, y, x + d * 6, y + flap - 2, 2);
+    }
+  } else if (id === 6) {
+    const radius = r(17 * bloom);
+    disc(c, "#ae493f", 0, -23, radius);
+    ring(c, gold, 0, -23, radius);
+    for (let k = 0; k < 4; k++)
+      box(c, "#ffc37c", -26 + (k * 14 + t * .26) % 46, -26 + k * 5, 15, 1);
+  } else if (id === 7) {
+    for (let k = 0; k < 9; k++) {
+      const x = 29 - (k * 23 + t * 3) % 92;
+      const y = -4 - k * 3 + 3 * sin(t * .17 + k);
+      line(c, k % 2 ? "#26dc88" : "#aaffcd", x, y, x - 13 - k, y + 3, 2);
+      box(c, "#9dffd8", x + 3, y - 1, 3);
+    }
+    galeWind(c, t * .6, false);
+  } else if (id === 9) {
+    for (const d of [-1, 1]) for (let k = 0; k < 8; k++) {
+      const x = d * (38 - k * 2) * bloom;
+      const y = -18 + (k * 5 - 27 + 4 * sin(t * .09 + k * .2)) * bloom;
+      line(c, ink, 0, -19, x, y, 5);
+      line(c, p[1], 0, -19, x, y, 3);
+      line(c, k % 2 ? gold : p[2], x * .75, .75 * y - 5, x, y);
+    }
+  }
+}
+
+// A short spray of shards on impact, followed by thin cracks at the point.
+function impact(c: C, age: number, x: number, color: string) {
+  if (age < 0) return;
+  for (const d of [-1, 1]) {
+    const span = min(18, age * 3);
+    line(c, ink, x, 0, x + d * span * .6, 2, 2);
+    line(c, color, x + d * span * .6, 2, x + d * span, 0);
+    if (age < 16) for (let k = 1; k <= 4; k++) {
+      const y = -sin(age * Math.PI / 16) * (3 + k * 2);
+      box(c, k % 2 ? color : light, x + d * age * k * .45, y, 2, 2);
+    }
+  }
+}
+
 export function drawFighter(c: C, f: Fighter, time: number, costume: number, entranceFrame?: number) {
   const { id, state: s, face, t } = f;
   const galeActive = (id === 7 || id === 9) && s === "dash" && f.move === "gale" && t >= rules.galeForce.activeFirst - 1 && t < rules.galeForce.activeLast;
@@ -283,7 +363,11 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     guard = s === "shield";
   const leanBack = hit;
   const swing = s === "attack";
-  const {dip:duck,lean:baseLean,spin}=stance(f), lean = baseLean + (galePlant ? 4 : 0)
+  const brace = s === "victoryLand", perfect = s === "perfect";
+  const finish = brace || perfect ? finishPose(id, t, brace) : undefined;
+  const {dip, lean:baseLean, spin} = stance(f);
+  const duck = finish?.dip ?? dip;
+  const lean = finish?.lean ?? (baseLean + (galePlant ? 4 : 0));
   const bob =
     duck +
     (walk
@@ -302,15 +386,11 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
   const galeReadyDash = hasGaleForce(id) && s === "dash" && !gale;
   if (f.blade.active) trail(c, f.blade, f.previous, p[2]);
   c.save();
-  if (id === 9 && s === "victory") {
-    c.translate(0, -15);
-    c.rotate(face * 0.13);
-    c.translate(0, 15);
-  }
   if (s === "ko") c.globalAlpha = Math.max(0, 1 - Math.max(0, t - 48) / 42);
   if (id === 9 && s === "masterVanish") c.globalAlpha = Math.max(0, f.left / 30);
   c.translate(x, y);
   c.scale(face, 1);
+  if (perfect) victoryEffects(c, id, t, p);
   if (!air) disc(c, "#29172980", 0, 0, 15, 2);
   if (s === "dash" || fast || (hit && abs(f.vx) > 3)) {
     for (let k = 0; k < 5; k++) {
@@ -336,7 +416,7 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     if (galeActive) galeWind(c, t, blackGale);
   }
   if (galePlant) galeWind(c, t + rules.galeForce.activeLast, blackGale);
-  if (f.invuln) c.globalAlpha = 0.6;
+  if (f.invuln && s !== "ko") c.globalAlpha = 0.6;
   if (s === "ko") {
     // A small mythic send-off: a pixel halo and folded wings as the fighter rises.
     c.globalAlpha *= 0.72;
@@ -402,10 +482,12 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
   }
   const torso = lean - 5;
   // Far sleeve braces the body even when the sword is behind the fighter.
-  const elbow = lean + (hx > 0 ? -7 : 6);
-  line(c, ink, lean - 3, -19 + bob, elbow - 2, -14 + bob, 5);
-  box(c, p[1], elbow - 1, -16 + bob, 4, 5);
+  if (!brace) {
+    const elbow = lean + (hx > 0 ? -7 : 6);
+    line(c, ink, lean - 3, -19 + bob, elbow - 2, -14 + bob, 5);
+    box(c, p[1], elbow - 1, -16 + bob, 4, 5);
     box(c, solidColor ?? "#ed956d", elbow, -12 + bob, 3, 2);
+  }
   line(c, ink, torso - 1, -20 + bob, -6, -16 + bob * 0.65, 12);
   line(c, p[0], torso, -19 + bob, -5, -16 + bob * 0.65, 10);
   line(c, p[1], torso + 2, -19 + bob, -3, -15 + bob * 0.65, 7);
@@ -472,6 +554,22 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     line(c, p[1], lean - 7, -15 + bob, lean - 10, -9 + bob, 3);
     line(c, p[2], lean - 7, -15 + bob, lean - 10, -9 + bob);
   }
+  if (brace) {
+    const rise = max(0, (t - 12) / 8);
+    const palm = 19 - rise * 10, floor = -4 - rise * 9;
+    const ax = lean + 1, ay = -19 + bob;
+    const ex = (ax + palm) / 2 + 2, ey = (ay + floor) / 2 - 1;
+    line(c, ink, ax - 2, ay - 2, ex - 2, ey - 2, 6);
+    line(c, ink, ex - 2, ey - 2, palm - 2, floor - 2, 5);
+    line(c, p[1], ax - 1, ay - 1, ex - 1, ey - 1, 4);
+    line(c, p[2], ex - 1, ey - 1, palm - 1, floor - 1, 3);
+    box(c, ink, palm - 2, floor - 1, 8, 4);
+    box(c, "#ffbd89", palm - 1, floor, 5, 2);
+    for (let k = 0; k < 3; k++) box(c, "#ed956d", palm + k * 2, floor + 2);
+    if (t < 12) impact(c, t, palm, p[2]);
+  }
+  if (perfect && id === 0) impact(c, t - 20, 14, p[2]);
+  if (perfect && id === 8) impact(c, t - 16, 11, gold);
   if (s !== "ko") {
     const ux = (hx + lean - 4) * 0.5,
       uy = (hy - 18 + bob) * 0.5 + 3;
@@ -489,6 +587,12 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     const hx = f.blade.hand.x, hy = f.blade.hand.y;
     line(c, ink, hx - 9 * (1 - blend), hy + 8 * (1 - blend), f.blade.tip.x, f.blade.tip.y, 3);
     line(c, blend > .5 ? gold : "#6e665b", hx - 9 * (1 - blend), hy + 8 * (1 - blend), f.blade.tip.x, f.blade.tip.y, 1);
+  } else if (s === "ko") {
+    c.save();
+    c.globalAlpha *= .32 * max(0, 1 - max(0, t - 48) / 42);
+    c.translate(0, y - f.y);
+    blade(c, f, p);
+    c.restore();
   } else blade(c, f, p);
   if (galePlant) {
     // Foreground arm reaches to the floor, clearly separating this landing pose.

@@ -121,6 +121,7 @@ export function fighterStats(id: number) {
   return id === karasuId ? karasu : roster[id] ?? roster[0];
 }
 export const isKarasu = (id: number) => id === karasuId;
+export const jumpSquat = (id: number) => isKarasu(id) ? 2 : rules.squat;
 export const hasGaleForce = (id: number) => id === 7 || id === karasuId;
 export const unlimitedGaleForce = hasGaleForce;
 const canActivateGale = (g: Game, f: Fighter) => unlimitedGaleForce(f.id) || (g.training && g.infiniteGale) || f.galeCharges > 0;
@@ -448,6 +449,23 @@ function finishAirGale(g: Game, i: number) {
   emit(g, i, "galePlant");
   return true;
 }
+// Either fighter can land on a Gale platform. Track the surface by owner
+// when another platform disappears and the remaining indices shift.
+function retainGalePlatforms(g: Game, keep: Game["galePlatforms"]) {
+  const base = g.platforms.length - g.galePlatforms.length;
+  for (const f of g.p) {
+    if (f.platform < base) continue;
+    const owner = g.galePlatforms[f.platform - base]?.owner;
+    const index = keep.findIndex(p => p.owner === owner);
+    f.platform = index < 0 ? -1 : base + index;
+    if (index < 0 && (playable(f) || f.state === "shield")) {
+      state(f, "fall");
+      f.guard = 0;
+    }
+  }
+  g.galePlatforms = keep;
+  g.platforms = composePlatforms(g);
+}
 function composePlatforms(g: Game): Game["platforms"] {
   return platforms(g.stage, g.clock)
     .concat(g.galePlatforms.map((p) => ({ ...p, kind: "gale" as const })));
@@ -508,7 +526,15 @@ function masterTeleport(g: Game) {
       boss.x = teleport.x;
       boss.y = teleport.y;
       boss.vx = boss.vy = 0;
-      boss.platform = teleport.platform;
+      // The origin can be a Gale surface removed during the vanish.
+      // Keep the saved height and resume falling if the surface is gone.
+      boss.platform = landing && inside(boss.x, landing) ? teleport.platform : -1;
+      if (boss.platform >= 0) {
+        boss.jumps = g.ruleset.aerialJumps ? fighterStats(boss.id).jumps : 0;
+        boss.airDashAvailable = true;
+        boss.doubleJumpAge = -1;
+      }
+      boss.drop = -1;
       boss.fast = false;
       boss.guard = 0;
       state(boss, "masterAppear", 4);
@@ -656,7 +682,7 @@ function actions(g: Game, i: number) {
   const f = g.p[i],
     dir = horizontal(f.prev);
   if (f.state === "masterVanish") return;
-  const squat = f.id === karasuId ? 2 : R.squat;
+  const squat = jumpSquat(f.id);
   // The confirmed third hit holds the opponent through the rising cut.
   // Both positions come from the impact snapshot, including during rollback.
   let arc = f.crescent;
@@ -1321,6 +1347,86 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
     }
   });
 }
+// The stage and combat clock stop at KO. Only the winner integrates motion
+// at half speed, so a finishing blow can't cause another hit or ring-out.
+function settleWinner(g: Game, f: Fighter) {
+  if (f.platform < 0) {
+    state(f, f.vy < 0 ? "rise" : "fall");
+    return;
+  }
+  const perfect = f.hp === 100 && g.p[1 - g.winner].hp === 0;
+  state(f, perfect ? "perfect" : "victory");
+  if (perfect && f.id === 7) {
+    const floor = g.platforms[f.platform];
+    f.face = f.x < floor.x + floor.w / 2 ? 1 : -1;
+  }
+}
+
+function finishRound(g: Game) {
+  g.phase = "end";
+  g.wait = R.end;
+  g.stop = 0;
+  g.p.forEach((f, i) => {
+    f.combo = f.invuln = f.guard = 0;
+    f.fast = false;
+    if (i !== g.winner) state(f, "ko");
+    else if (f.state === "land" || f.state === "galePlant") state(f, "victoryLand");
+    else if (f.state !== "attack") settleWinner(g, f);
+    f.blade = pose(f);
+  });
+}
+
+function advanceFinish(g: Game) {
+  for (const [i, f] of g.p.entries()) {
+    if (i !== g.winner) {
+      f.t++;
+      continue;
+    }
+    f.previous = f.blade;
+    if (f.state === "attack") {
+      if (g.wait % 2 === 0) {
+        f.t++;
+        if (--f.left <= 0) settleWinner(g, f);
+      }
+    } else {
+      f.t++;
+      if (f.state === "victoryLand" && f.t >= 20) settleWinner(g, f);
+    }
+    const edge = bounds(g.stage);
+    const floor = g.platforms[f.platform];
+    if (floor) {
+      const wind = f.state === "perfect" && f.id === 7;
+      const lo = Math.max(edge.min, floor.x + 5);
+      const hi = Math.min(edge.max, floor.x + floor.w - 5);
+      if (wind) {
+        // Accelerate with the gust and ease out just before the ledge.
+        const room = Math.max(0, f.face > 0 ? hi - f.x : f.x - lo);
+        f.vx = f.face * Math.min(10, f.t * .56, room * .16);
+      } else f.vx *= f.state === "victoryLand" ? .68 : .93;
+      f.x = round(Math.max(Math.min(f.x, lo), Math.min(Math.max(f.x, hi), f.x + f.vx * .5)));
+      f.vy = 0;
+    } else {
+      f.x = round(Math.max(edge.min, Math.min(edge.max, f.x + f.vx * .5)));
+      const y = f.y;
+      f.y = round(Math.max(R.ceiling, y + f.vy * .5));
+      f.vy = round(Math.min(R.fall, f.vy + R.gravity * .5));
+      if (f.state === "rise" && f.vy >= 0) state(f, "fall");
+      // Choose the first surface crossed, even when the stage floor is
+      // stored before its raised platforms.
+      for (const [j, p] of g.platforms.entries()) {
+        if (j === f.drop || y > p.y || f.y < p.y || f.vy < 0 || !inside(f.x, p)) continue;
+        f.y = p.y;
+        f.platform = j;
+      }
+      if (f.platform >= 0) {
+        f.vy = 0;
+        state(f, "victoryLand");
+      }
+    }
+    f.blade = pose(f);
+  }
+}
+
 function roundEnd(g: Game) {
   if(g.phase==="over")return;
   if(g.ruleset.preset==="king-of-the-hill")return;
@@ -1344,8 +1450,7 @@ function roundEnd(g: Game) {
     if(!attackers.length)return;
     g.winner=attackers.length===1?attackers[0]:-1;
     if(g.winner!==-1)g.wins[g.winner]++;
-    g.phase="end";g.wait=R.end;g.stop=0;
-    g.p.forEach((f,i)=>state(f,g.winner===i?"victory":"ko"));
+    finishRound(g);
     return;
   }
   const hadTimer=g.timer>0;
@@ -1360,14 +1465,7 @@ function roundEnd(g: Game) {
     if (g.winner !== -1)
       g.report.rounds.push({ winner: g.winner, health: [a.hp, b.hp], neutral: [...g.report.roundNeutral], bestCombo: [...g.report.roundBestCombo], damage: [...g.report.roundDamage] });
     if (g.winner !== -1) g.wins[g.winner]++;
-    g.phase = "end";
-    g.wait = R.end;
-    g.stop = 0;
-    g.p.forEach((f, i) => {
-      state(f, g.winner === i ? "victory" : "ko");
-      f.combo = 0;
-      f.blade = pose(f);
-    });
+    finishRound(g);
   }
 }
 export function step(g: Game, a: number, b: number) {
@@ -1392,7 +1490,7 @@ export function step(g: Game, a: number, b: number) {
         Object.assign(g, next, { tick: g.tick, wins: g.wins });
       }
     }
-    if (g.phase === "end") for (const f of g.p) f.t++;
+    if (g.phase === "end") advanceFinish(g);
     return;
   }
   capture(g, g.p[0], a);
@@ -1420,12 +1518,7 @@ export function step(g: Game, a: number, b: number) {
     const baseCount = platforms(g.stage, g.clock).length;
     const stillOccupied = g.galePlatforms.filter((platform) => g.p[platform.owner].platform === baseCount + g.galePlatforms.findIndex((p) => p.owner === platform.owner));
     if (stillOccupied.length !== g.galePlatforms.length) {
-      g.galePlatforms = stillOccupied;
-      g.platforms = composePlatforms(g);
-      g.galePlatforms.forEach((platform, index) => {
-        const f = g.p[platform.owner];
-        if (f.platform >= 0 && f.platform >= baseCount) f.platform = baseCount + index;
-      });
+      retainGalePlatforms(g, stillOccupied);
     }
   }
   separate(g);
@@ -1435,10 +1528,7 @@ export function step(g: Game, a: number, b: number) {
   }
   resolve(g, old, before);
   if (g.galePlatforms.some((platform) => ["hit", "ko"].includes(g.p[platform.owner].state))) {
-    const interrupted = new Set(g.galePlatforms.filter((platform) => ["hit", "ko"].includes(g.p[platform.owner].state)).map((platform) => platform.owner));
-    g.galePlatforms = g.galePlatforms.filter((platform) => !interrupted.has(platform.owner));
-    g.p.forEach((f, i) => { if (interrupted.has(i)) f.platform = -1; });
-    g.platforms = composePlatforms(g);
+    retainGalePlatforms(g, g.galePlatforms.filter(p => !["hit", "ko"].includes(g.p[p.owner].state)));
   }
   hillControl(g);
   roundEnd(g);

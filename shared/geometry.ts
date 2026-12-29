@@ -51,6 +51,50 @@ export function crescentPosition(arc: NonNullable<Fighter["crescent"]>, t: numbe
     y: round(arc.y + (arc.targetY - arc.y - 23) * reach - 7 * bend),
   };
 }
+// Local sword-hand coordinates and body offsets for the post-KO pixel rig.
+export function finishPose(id: number, t: number, landing: boolean) {
+  const ease = (start: number, length: number) => {
+    const k = Math.min(1, Math.max(0, (t - start) / length));
+    return k * k * (3 - 2 * k);
+  };
+  const pose = (lean: number, dip: number, x: number, y: number, angle: number) =>
+    ({ lean, dip, x, y, angle });
+  if (landing) {
+    const brace = 1 - ease(12, 8);
+    const sink = brace * (7 + 3 * Math.sin(Math.min(t, 8) * Math.PI / 8));
+    return pose(9 * brace, sink, -8 * brace, -17 + sink, -165 + 18 * brace);
+  }
+  const lift = ease(0, 15), settle = ease(15, 17), breath = Math.sin(t * .12);
+  switch (id) {
+    case 0: { // Rei lifts the point, then drives it into the ground.
+      const plant = ease(13, 8);
+      return pose(5 * plant, 3 * plant, 8 + 6 * lift, -18 - 15 * lift + 6 * plant, -33 + 123 * lift);
+    }
+    case 1: // Aki raises a circular ward.
+      return pose(-2 * lift, breath, 8 + 5 * lift, -18 - 3 * lift, -33 - 57 * lift);
+    case 2: // Ren rolls the sword around the wrist, then rests it on the shoulder.
+      return pose(-3 * settle, 2 * Math.sin(t * .22) * (1 - settle), 9 - 13 * settle, -18 - 3 * lift, -33 - 516 * ease(0, 32));
+    case 3: // Kaede cuts through falling leaves.
+      return pose(7 * settle, 4 * settle, 8 + 7 * settle, -18 - 9 * lift + 13 * settle, -33 - 107 * lift + 156 * settle);
+    case 4: // Nami traces the crest of a wave.
+      return pose(3 * breath, 2 + 2 * breath, 9 + 3 * breath, -17 + 3 * breath, -28 + 32 * breath);
+    case 5: // Tsubame points skyward.
+      return pose(-3 * lift, -2 * lift, 8 + 4 * lift, -18 - 11 * lift, -33 - 31 * lift + 4 * breath);
+    case 6: { // Daigo bows with the sword swept behind his back.
+      const bow = ease(8, 24) - ease(59, 24);
+      return pose(10 * bow, 7 * bow, 7 - 14 * lift, -17 + 5 * bow, -33 - 139 * lift);
+    }
+    case 7: // Kaze rides the gale.
+      return pose(8 * lift, 4 + 2 * breath, -7, -13 + breath, -166 + 9 * breath);
+    case 8: { // Iwa stamps into a low, planted stance.
+      const stamp = ease(12, 5);
+      return pose(3 * stamp, -3 * lift + 10 * stamp - 3 * settle, 10, -18 - 8 * lift + 14 * stamp, -33 - 46 * lift + 66 * stamp);
+    }
+    default: // Karasu opens his mantle and raises the blade.
+      return pose(0, -2 * lift, 8, -18 - 12 * lift, -33 - 57 * lift);
+  }
+}
+
 // Head and trunk follow the same stance offsets as the pixel rig.
 export function stance(f:Fighter){
  const s=f.state
@@ -70,6 +114,15 @@ export function hurt(f:Fighter):Circle[]{
 }
 // The renderer and simulation consume these same world-space endpoints.
 export function pose(f: Fighter): Blade {
+  if (f.state === "perfect" || f.state === "victoryLand") {
+    const { x, y, angle } = finishPose(f.id, f.t, f.state === "victoryLand");
+    const a = angle * Math.PI / 180;
+    const hand = { x: round(f.x + x * f.face), y: round(f.y + y) };
+    return { hand, active: false, tip: {
+      x: round(hand.x + f.face * Math.cos(a) * bladeLength),
+      y: round(hand.y + Math.sin(a) * bladeLength),
+    }};
+  }
   const m = moves[f.move];
   let angle = -33,
     reach = 8,
