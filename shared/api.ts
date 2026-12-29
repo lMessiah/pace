@@ -28,7 +28,8 @@ export type Fighter = Point & {
   doubleJumpAge: number;
   fast: boolean;
   move: string;
-  crescent?: { x: number; y: number; targetX: number; targetY: number };
+  sealUntil?: number;
+  crescent?: { taps?: number; rung?: number; liftFrom?: number; x: number; y: number; targetX: number; targetY: number };
   blade: Blade;
   previous: Blade;
   stats: Record<string, number>;

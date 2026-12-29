@@ -147,7 +147,7 @@ export function bot(level = 1, seed = 873, delay = [19, 13, 9, 6][level]) {
           p.y - f.y < 22,
       );
       if (
-      hasGaleForce(f.id) && f.galeCharges > 0 && f.airDashAvailable && g.ruleset.airDashing &&
+      hasGaleForce(f.id) && f.airDashAvailable && g.ruleset.airDashing &&
         !blocking && d >= 18 && d <= 40 && Math.abs(dy) < 27 &&
         (punish && precise || random() < 0.12 * skill)
       ) {
@@ -177,11 +177,10 @@ export function bot(level = 1, seed = 873, delay = [19, 13, 9, 6][level]) {
       hold(down, 1);
       hold(toward, 5);
     } else if (
-      hasGaleForce(f.id) && f.galeCharges > 0 && d >= 18 && d <= 40 && Math.abs(dy) < 27 &&
+      hasGaleForce(f.id) && d >= 18 && d <= 40 && Math.abs(dy) < 27 &&
       !blocking && (punish && precise || random() < 0.12 * skill)
     ) {
-      // Shield + dash is Kaze's deliberate Gale Force chord. The CPU only
-      // spends a charge when it sees a punish or a measured opening.
+      // Use Gale for a punish or a measured opening.
       hold(toward | dashKey | shield, 1); hold(0, 1);
     } else if (dy > 22 && d < 35 && dy < 58) hold(up | attack, 1);
     else if (dy > 42 && g.tick - lastJump > 22 && d < 112) jumpAt(true);
@@ -297,6 +296,11 @@ export function grandmaster(seed = 20261228) {
     // Confirmed hits get frame-perfect pursuit. Neutral still uses the
     // delayed observations below.
     if (master.crescent) return 0;
+    // Challenge uses the same manual teleport input for either seat.
+    if (g.ruleset.preset === "challenge-master" && g.clock >= g.masterTeleportNext &&
+        !g.stop && !master.broken && !master.guard &&
+        ["idle", "walk", "run", "rise", "fall", "crouch"].includes(master.state))
+      return master.prev & attack ? 0 : shield | attack;
     if (human.state === "hit" && human.combo < 3 && g.ruleset.airDashing) {
       const gap = human.x - master.x;
       if (master.state === "attack" && master.connected)
@@ -401,7 +405,7 @@ export function grandmaster(seed = 20261228) {
     // Repeated shielders get a Gale only when the spacing is close enough to
     // connect. Otherwise Karasu holds the tip range and makes them move.
     if (grounded && mobile && !master.broken && !(master.prev & dashKey) && master.move !== "gale" &&
-        shieldHabit && old.state === "shield" && d < 38 && master.galeCharges > 0 && jitter < .38)
+        shieldHabit && old.state === "shield" && d < 38 && jitter < .38)
       return toward | dashKey | shield;
     // Punish recovery and obvious aerial drift from the observed position,
     // with an up slash under a launch and a forward slash at tip range.

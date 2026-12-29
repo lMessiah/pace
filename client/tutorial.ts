@@ -53,7 +53,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "move-turn",
     section: "movement",
     title: "Move and turn",
-    subtitle: "Ground basics · 01",
+    subtitle: "Ground basics",
     objective: "Travel at least 30 units and try both directions.",
     steps: ["Hold a direction to move.", "A direction change turns you immediately.", "Your facing follows the last direction pressed."],
     stage: 1,
@@ -65,7 +65,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "short-hop",
     section: "movement",
     title: "Short hop",
-    subtitle: "Jump timing · 02",
+    subtitle: "Jump timing",
     objective: "Make a small jump and land without using your second jump.",
     steps: ["Tap Jump to begin the jump squat.", "Release Jump any time before takeoff to commit to a short hop.", "The release window is six frames; you can release later than before."],
     stage: 1,
@@ -77,7 +77,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "full-double",
     section: "movement",
     title: "Full jump and double jump",
-    subtitle: "Jump height · 03",
+    subtitle: "Jump height",
     objective: "Hold Jump through takeoff, then jump once more in the air.",
     steps: ["Keep Jump held through the longer squat for a full jump.", "Press Jump again while airborne.", "A landing restores your midair jump."],
     stage: 1,
@@ -89,7 +89,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "dash-run",
     section: "movement",
     title: "Dash into a run",
-    subtitle: "Ground speed · 04",
+    subtitle: "Ground speed",
     objective: "Dash in one direction, then keep holding to run out of it.",
     steps: ["Double tap a direction, or use your configured Dash key.", "A dash crosses through the other fighter.", "Keep holding the dash direction to transition into a run."],
     stage: 1,
@@ -101,7 +101,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "air-retreat",
     section: "movement",
     title: "Air drift and retreat",
-    subtitle: "Facing and momentum · 05",
+    subtitle: "Facing and momentum",
     objective: "Jump while moving, then steer backward without turning around.",
     steps: ["Start moving, then jump to keep your momentum.", "Press away from your facing while airborne.", "Your drift changes while your sword still faces forward."],
     stage: 1,
@@ -113,7 +113,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "fastfall",
     section: "movement",
     title: "Fastfall",
-    subtitle: "Fall control · 06",
+    subtitle: "Fall control",
     objective: "Wait until the jump starts falling, then press Down once.",
     steps: ["Jump and watch your rise slow near the apex.", "Press Down after the apex; a fresh press starts the fastfall.", "Holding Down during the rise does not trigger it."],
     stage: 1,
@@ -125,7 +125,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "shffl",
     section: "movement",
     title: "SHFFL: short hop, aerial, fastfall",
-    subtitle: "Aerial movement · 07",
+    subtitle: "Aerial movement",
     objective: "Short hop, land a neutral air, fastfall, then touch down.",
     steps: ["Tap Jump and release during squat for a short hop.", "Press Attack for neutral air, then wait until you are falling.", "Tap Down for a fresh fastfall and land."],
     stage: 1,
@@ -137,7 +137,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "drop-platform",
     section: "movement",
     title: "Drop through a platform",
-    subtitle: "Platform control · 08",
+    subtitle: "Platform control",
     objective: "Drop from the raised platform and land on the main stage.",
     steps: ["Stand on the marked platform.", "Tap Down; do not hold it before you arrive.", "You pass through this platform and can land below."],
     stage: 0,
@@ -149,7 +149,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "platform-airdash-nair",
     section: "movement",
     title: "Slide off · air dash · neutral air",
-    subtitle: "Optional tech route · 09",
+    subtitle: "Optional tech route",
     objective: "Leave the platform, air dash, then sweep with neutral air.",
     steps: ["Run toward the right edge of the raised platform.", "After your feet leave it, air dash while you are falling.", "Press Attack with no direction for a neutral aerial."],
     optional: true,
@@ -162,7 +162,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "two-hit",
     section: "combos",
     title: "Confirm a second slash",
-    subtitle: "Combo basics · 01",
+    subtitle: "Combo basics",
     objective: "Land two separate sword hits on the dummy.",
     steps: ["Press Attack for a neutral slash.", "After it connects, press Attack again.", "Fresh presses matter; holding Attack does not repeat."],
     stage: 1,
@@ -174,7 +174,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "three-hit",
     section: "combos",
     title: "Finish the three-hit chain",
-    subtitle: "Combo basics · 02",
+    subtitle: "Combo basics",
     objective: "Connect the full jab, second slash, and launching finisher.",
     steps: ["Tap Attack to start the chain.", "Press again after hit one, then once more after hit two.", "The third hit launches. Keep close enough for every blade to reach."],
     stage: 1,
@@ -186,7 +186,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "launch-chase",
     section: "combos",
     title: "Chase the launch",
-    subtitle: "Combo routing · 03",
+    subtitle: "Combo routing",
     objective: "Complete a three-hit chain, move after the launch, then hit again.",
     steps: ["Build the three-hit chain with fresh Attack presses.", "The finisher sends the dummy away; move after it.", "Use a jump or dash if needed, then place another sword hit."],
     stage: 1,
@@ -198,7 +198,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "air-juggle",
     section: "combos",
     title: "Juggle with up air",
-    subtitle: "Aerial combo route · 04",
+    subtitle: "Aerial combo route",
     objective: "Catch the falling dummy with up air, then keep the combo going.",
     steps: ["The dummy starts high enough to read its fall and choose your approach.", "Jump beneath it and aim Up + Attack; the wide arc can catch from either side.", "Use your second jump and drift to land a follow-up before the combo ends."],
     stage: 1,
@@ -210,7 +210,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "up-tilt-upair",
     section: "combos",
     title: "Up tilt into up air",
-    subtitle: "Hit-confirm route · 05",
+    subtitle: "Hit-confirm route",
     objective: "Confirm the rising slash, jump-cancel, and catch the dummy with up air.",
     steps: ["Press Up + Attack to start an up tilt.", "When it hits, press Jump + Up + Attack during hitstop or the active pose.", "Keep the chord held through jump squat; the buffered up air should connect."],
     stage: 1,
@@ -222,7 +222,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "dair-up-tilt",
     section: "combos",
     title: "Down air into up tilt",
-    subtitle: "Landing route · 06",
+    subtitle: "Landing route",
     objective: "Send the dummy upward with down air, land, then catch it with up tilt.",
     steps: ["Press Down + Attack to place the falling sword below you.", "The upward launch gives you time to land and reset your footing.", "Press Up + Attack before hitstun ends to continue the combo."],
     stage: 1,
@@ -234,7 +234,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "air-string",
     section: "combos",
     title: "Neutral air into forward air",
-    subtitle: "Optional aerial route · 07",
+    subtitle: "Optional aerial route",
     objective: "Link a close neutral air into a forward air while airborne.",
     steps: ["Both fighters begin above the stage, with room to react.", "Use neutral air to catch the dummy close to you.", "Drift toward your facing and place forward air before hitstun ends."],
     optional: true,
@@ -244,49 +244,49 @@ export const tutorialLessons: TutorialLesson[] = [
     rule: "airString",
   },
   {
-    id: "tipper-chain", section: "combos", title: "Tip spacing into a second slash", subtitle: "Blade route · 08",
+    id: "tipper-chain", section: "combos", title: "Tip spacing into a second slash", subtitle: "Blade route",
     objective: "As Rei, land two true hits after positioning the first slash near the tip.",
     steps: ["Set Rei’s blade just outside the center third.", "Tap Attack for the first hit.", "Press Attack again before the dummy can act."],
     stage: 1, start: { x: 200, platform: 0, face: 1 }, dummy: { x: 228 }, fighter: 0, rule: "twoHit",
   },
   {
-    id: "hilt-chain", section: "combos", title: "Hilt contact into a second slash", subtitle: "Blade route · 09",
+    id: "hilt-chain", section: "combos", title: "Hilt contact into a second slash", subtitle: "Blade route",
     objective: "As Ren, close distance and confirm a second true hit from the hilt region.",
     steps: ["Move close enough for the inner blade to connect.", "Tap Attack once.", "Use a fresh second press before hitstun ends."],
     stage: 1, start: { x: 205, platform: 0, face: 1 }, dummy: { x: 221 }, fighter: 2, rule: "twoHit",
   },
   {
-    id: "platform-launch-route", section: "combos", title: "Platform launch extension", subtitle: "Height route · 10",
+    id: "platform-launch-route", section: "combos", title: "Platform launch extension", subtitle: "Height route",
     objective: "Land a three-hit chain, then chase the launch from the side platform.",
     steps: ["Start from the left raised platform.", "Complete the three grounded slashes.", "Dash or jump after the launch and connect one follow-up."],
     stage: 0, start: { x: 165, platform: 1, face: 1 }, dummy: { x: 190 }, rule: "chase",
   },
   {
-    id: "upair-outward-di", section: "combos", title: "Up air against outward DI", subtitle: "DI response · 11",
+    id: "upair-outward-di", section: "combos", title: "Up air against outward DI", subtitle: "DI response",
     objective: "Confirm up tilt into up air while the dummy steers outward.",
     steps: ["Land Up + Attack at close range.", "The dummy DI steers away during hitstop.", "Jump-cancel and drift to meet the new launch line."],
     stage: 1, start: { x: 200, platform: 0, face: 1 }, dummy: { x: 222 }, dummyDI: "outward", rule: "upConfirm",
   },
   {
-    id: "upair-inward-di", section: "combos", title: "Up air against inward DI", subtitle: "DI response · 12",
+    id: "upair-inward-di", section: "combos", title: "Up air against inward DI", subtitle: "DI response",
     objective: "Confirm up tilt into up air while the dummy steers inward.",
     steps: ["Start with an up tilt.", "The dummy DI changes the launch angle toward you.", "Jump-cancel, then adjust the aerial so it still connects."],
     stage: 1, start: { x: 198, platform: 0, face: 1 }, dummy: { x: 224 }, dummyDI: "inward", fighter: 2, rule: "upConfirm",
   },
   {
-    id: "juggle-up-di", section: "combos", title: "Juggle against upward DI", subtitle: "DI response · 13",
+    id: "juggle-up-di", section: "combos", title: "Juggle against upward DI", subtitle: "DI response",
     objective: "Catch a falling dummy with up air after it steers upward.",
     steps: ["Jump beneath the dummy and wait for its launch.", "The dummy DI chooses upward.", "Use your second jump and re-space beneath its fall."],
     stage: 1, start: { x: 195, platform: 0, face: 1 }, dummy: { x: 224, y: 169, platform: -1 }, dummyDI: "up", rule: "juggle",
   },
   {
-    id: "air-string-outward", section: "combos", title: "Aerial string against outward DI", subtitle: "DI adaptation · 14",
+    id: "air-string-outward", section: "combos", title: "Aerial string against outward DI", subtitle: "DI adaptation",
     objective: "Link neutral air into forward air against outward DI.",
     steps: ["Start close enough for neutral air.", "The dummy drifts outward during hitstop.", "Keep horizontal momentum and place forward air on its new path."],
     optional: true, stage: 1, start: { x: 198, y: 190, platform: -1, face: 1 }, dummy: { x: 219, y: 181, platform: -1 }, dummyDI: "outward", rule: "airString",
   },
   {
-    id: "dair-di-route", section: "combos", title: "Down air into up tilt under DI", subtitle: "Landing route · 15",
+    id: "dair-di-route", section: "combos", title: "Down air into up tilt under DI", subtitle: "Landing route",
     objective: "Continue down air into up tilt while the dummy DI steers upward.",
     steps: ["Land Down + Attack from above.", "The launch has room to react; watch its direction.", "Land first, then use Up + Attack before hitstun ends."],
     stage: 1, start: { x: 200, y: 175, vy: 1.5, platform: -1, face: 1 }, dummy: { x: 212 }, dummyDI: "up", rule: "downChase",
@@ -295,7 +295,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "spacing-tip",
     section: "spacing",
     title: "Place the sword tip",
-    subtitle: "Blade placement · 01",
+    subtitle: "Blade placement",
     objective: "Land a forward slash with contact near the outer quarter of the blade.",
     steps: ["The dummy begins just inside your forward slash's reach.", "Tap Forward + Attack without walking into it.", "Aim for the final quarter of the sword: that is Rei's strongest region."],
     stage: 1,
@@ -307,7 +307,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "spacing-hilt",
     section: "spacing",
     title: "Fight close to the hilt",
-    subtitle: "Blade placement · 02",
+    subtitle: "Blade placement",
     objective: "Land a forward slash with contact in the inner third of the blade.",
     steps: ["The dummy starts close, where the blade's inner section can connect.", "Tap Forward + Attack and watch the contact indicator.", "Ren is strongest here; Rei gives up damage when opponents crowd in."],
     stage: 1,
@@ -319,7 +319,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "shield-pressure",
     section: "pressure",
     title: "Place an aerial on shield",
-    subtitle: "Shield pressure · 02",
+    subtitle: "Shield pressure",
     objective: "Use a spaced forward air to test the dummy's guard.",
     steps: ["The dummy will hold shield. Choose a safe jump-in distance.", "Aim Forward + Attack and let the blade reach near its tip.", "A blocked hit confirms contact; drift away before the next approach."],
     stage: 1,
@@ -332,7 +332,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "down-tilt-shield",
     section: "pressure",
     title: "Down tilt on shield",
-    subtitle: "Shield pressure · 01",
+    subtitle: "Shield pressure",
     objective: "Use the low slash to take a large bite from a guarding dummy's shield.",
     steps: ["The low slash costs twice its normal damage-scaled shield durability.", "Aim Down + Attack while close enough for the low blade to touch guard.", "Watch the shield shrink, then back off before it breaks."],
     stage: 1,
@@ -345,7 +345,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "shield-break",
     section: "pressure",
     title: "Pressure a weak guard",
-    subtitle: "Shield pressure · 02",
+    subtitle: "Shield pressure",
     objective: "Break the dummy's low shield with deliberate sword pressure.",
     steps: ["The guard is already worn down; a single swing may not break it.", "Keep your spacing and use fresh attack presses after each block.", "When the shield breaks, step back and prepare to punish the recovery."],
     optional: true,
@@ -360,7 +360,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "block-punish",
     section: "defense",
     title: "Block, release, punish",
-    subtitle: "Shield defense · 01",
+    subtitle: "Shield defense",
     objective: "Block the incoming slash, release guard, then hit during recovery.",
     steps: ["The dummy waits briefly, then throws a fresh slash on a rhythm.", "Hold Shield through one hit, then release it to leave guard.", "Attack during the dummy's recovery to claim your turn."],
     stage: 1,
@@ -374,7 +374,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "dash-shield-exit",
     section: "defense",
     title: "Dash out of shield",
-    subtitle: "Shield defense · 02",
+    subtitle: "Shield defense",
     objective: "Leave guard with a dash and cross the gap safely.",
     steps: ["You start already guarding. Double tap a direction, or use Dash.", "The dash exits shield immediately and carries through the opponent.", "Your shield is no longer active during the committed dash."],
     stage: 1,
@@ -387,7 +387,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "jump-shield-exit",
     section: "defense",
     title: "Jump out of shield",
-    subtitle: "Shield defense · 03",
+    subtitle: "Shield defense",
     objective: "Release Shield and jump, then steer into a safe landing.",
     steps: ["You start already guarding; release Shield as you press Jump.", "Jump squat begins directly from guard, without release lag.", "Drift toward the open platform and land ready to move."],
     stage: 1,
@@ -400,7 +400,7 @@ export const tutorialLessons: TutorialLesson[] = [
     id: "mixed-shield-punish",
     section: "defense",
     title: "Answer the next swing",
-    subtitle: "Shield defense · 04",
+    subtitle: "Shield defense",
     objective: "Block varied sword attacks, then punish one during recovery.",
     steps: ["The CPU cycles through neutral, forward, low and up slashes.", "Hold Shield for one hit, then release as soon as the sword passes.", "Press Attack during recovery. The CPU changes its next approach, so read the pose again."],
     stage: 1,
@@ -415,12 +415,12 @@ export const tutorialLessons: TutorialLesson[] = [
     section: "movement",
     title: "Kaze · Gale Force",
     subtitle: "Character mastery · Kaze",
-      objective: "Compare a free dash with Gale Force, then land a charged hit and read its launch.",
+    objective: "Dash normally, then land Gale Force to launch your rival.",
     steps: [
-      "Ordinary ground and air dashes cost nothing. Press Shield as a dash starts or in its first 7 frames to activate Gale. Kaze can use it without a charge limit.",
+      "Press Shield as a dash starts or in its first 7 frames to activate Gale.",
       "Gale's shoulder is active and armored on frames 3–12. Armor absorbs one hit's force, but Kaze takes full damage; it is not invulnerability.",
       "A hit launches upward and refreshes Kaze's aerial dash, not his jump. DI still works. Jump after hitstop and test an up-slash conversion.",
-      "Whiff or block spends the charge. Whiff recovery is 12f; on shield, a baseline defender gets about 5f to act first.",
+      "Whiff recovery is 12f; on shield, a baseline defender gets about 5f to act first.",
       "Fragile Guard has 20% less shield durability and receives 30% more shieldstun. Do not trade on shield without a read.",
     ],
     stage: 1,
@@ -490,7 +490,6 @@ export type TutorialRun = {
   sawGaleBlock: boolean;
   sawGaleWhiff: boolean;
   sawAirGale: boolean;
-  galeChargesLeft: number;
   lastZone: number;
   requiredBlade: "tip" | "hilt" | null;
   requiredBladeHits: number;
@@ -606,7 +605,6 @@ export function prepareTutorial(g: Game, lesson: TutorialLesson): TutorialRun {
     sawGaleBlock: false,
     sawGaleWhiff: false,
     sawAirGale: false,
-    galeChargesLeft: player.galeCharges,
     lastZone: 0,
     requiredBlade: lesson.id==="tipper-chain"?"tip":lesson.id==="hilt-chain"?"hilt":null,
     requiredBladeHits: 0,
@@ -617,7 +615,6 @@ export function prepareTutorial(g: Game, lesson: TutorialLesson): TutorialRun {
 export function updateTutorial(g: Game, input: number, run: TutorialRun) {
   if (run.completed) return;
   const f = g.p[0];
-  run.galeChargesLeft = f.galeCharges;
   if (f.state === "squat" && !(input & K.jump)) run.releasedDuringSquat = true;
   if (input & K.left) run.sawLeft = true;
   if (input & K.right) run.sawRight = true;
@@ -791,7 +788,7 @@ export function tutorialStatus(run: TutorialRun) {
     case "blockPunish": return `${run.blockedDummy ? "✓" : "·"} block · ${run.punishedDummy ? "✓" : "·"} punish`;
     case "shieldDash": return run.sawDash ? "Dash left guard" : "0 / 1 dash out of shield";
     case "shieldJump": return run.shieldJumpSeen ? "Jump started from shield" : "Release Shield + press Jump";
-    case "galeForce": return `${run.sawOrdinaryDash ? "✓ free dash" : "Dash without Shield · no charge spent"} · ${run.sawGaleHit ? "✓ Gale hit" : "∞ · Shield as dash starts (or just after)"} · ${run.sawGaleFollow ? "✓ up air" : "jump after hitstop · Up + Attack"}`;
+    case "galeForce": return `${run.sawOrdinaryDash ? "✓ Dash" : "Dash without Shield"} · ${run.sawGaleHit ? "✓ Gale hit" : "Shield as dash starts (or just after)"} · ${run.sawGaleFollow ? "✓ up air" : "jump after hitstop · Up + Attack"}`;
   }
 }
 
@@ -827,8 +824,8 @@ export function tutorialCue(run: TutorialRun) {
     case "shieldDash": return "Dash out of shield.";
     case "shieldJump": return "Release Shield + press Jump.";
     case "galeForce":
-      if (!run.sawOrdinaryDash) return "Dash without Shield. No charge is spent.";
-      if (!run.sawGaleStart) return "Press Shield as the dash starts or in its first 7 frames. Gale has no charge limit.";
+      if (!run.sawOrdinaryDash) return "Dash without Shield.";
+      if (!run.sawGaleStart) return "Press Shield as the dash starts or in its first 7 frames.";
       if (run.sawGaleBlock) return "Shield ends Gale. The defender can punish Kaze.";
       if (run.sawGaleWhiff) return "The whiff locks actions for 12 frames. Repeated use still carries that risk.";
       if (!run.sawGaleHit) return run.sawGaleArmor ? "Armor took one hit's force, not its damage." : "Frames 3–8 have one-hit armor; space the shoulder.";

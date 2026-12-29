@@ -43,7 +43,7 @@ test("tutorial course orders fundamentals, exposes optional custom drills and tr
   assert.ok(tutorialLessons.some((lesson) => lesson.section === "defense"));
   assert.ok(tutorialLessons.some((lesson) => lesson.id === "mixed-shield-punish" && lesson.dummyInput === "mixup"));
 });
-test("Kaze mastery lesson verifies free dash and charged Gale hit without promising a combo", () => {
+test("Kaze mastery lesson verifies ordinary dash and Gale hit without promising a combo", () => {
   const { game, run } = drill("kaze-gale-force");
   assert.equal(game.p[0].id, 7);
   assert.equal(game.p[1].x - game.p[0].x, 24);

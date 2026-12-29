@@ -7,7 +7,7 @@ import {
   bladeRadius,
   galeShoulder,
 } from "../shared/geometry";
-import { rules } from "../shared/sim";
+import { rules, hasGaleForce } from "../shared/sim";
 import type { Fighter, Blade } from "../shared/api";
 const { sin, cos, round: r, min, max, abs } = Math;
 const dyes = [
@@ -297,7 +297,7 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
   const hx = face * (f.blade.hand.x - x),
     hy = f.blade.hand.y - y;
   const gale = (id === 7 || id === 9) && s === "dash" && f.move === "gale";
-  const galeReadyDash = (id === 7 || id === 9) && s === "dash" && !gale && (id === 7 || f.galeCharges > 0);
+  const galeReadyDash = hasGaleForce(id) && s === "dash" && !gale;
   if (f.blade.active) trail(c, f.blade, f.previous, p[2]);
   c.save();
   if (id === 9 && s === "victory") {

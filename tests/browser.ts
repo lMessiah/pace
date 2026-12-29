@@ -163,7 +163,9 @@ try {
   await act("tutorialNext");
   assert.match(await p.locator(".lessonHudCopy h2").innerText(), /Short hop/);
   await act("tutorialCourse");
-  assert.match(await p.locator(".courseIntro > strong").innerText(), /1 \/ 3 complete/);
+  assert.equal(await p.locator(".courseIntro > strong").count(), 0);
+  assert.equal(await p.locator(".lessonCardTop b").first().innerText(), "DONE");
+  assert.equal(await p.locator(".lessonCardTop small").first().textContent(), "1. Ground basics");
   await act("course-spacing");
   await snap(p, "tutorial-spacing");
   await act("start-lesson-spacing-tip");
@@ -396,6 +398,7 @@ try {
   await press("h");
   await press("r");
   await press("t");
+  assert.doesNotMatch(await p.locator("dialog").innerText(), /Gale|Unlimited|∞/i);
   await p.check("#boxes");
   await p.check("#shield");
   await p.selectOption("#dummy", "2");

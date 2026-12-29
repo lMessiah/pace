@@ -166,7 +166,9 @@ const key = (i: number) =>
   (pref.keys[i] ?? defaults[i] ?? "")
     .replace(/^(Digit|Key|Arrow)/, "")
     .replace("Escape", "Esc")
-    .replace("ShiftLeft", "Shift");
+    .replace("ShiftLeft", "Shift")
+    .replace(/^Comma$/, ",")
+    .replace(/^Period$/, ".");
 const levels = ["Easy", "Normal", "Hard", "Expert"];
 let profile: Profile | null = null,
   net: Net | null = null,
@@ -209,8 +211,6 @@ const train = {
   boxes: false,
   shield: false,
   di: "none" as NonNullable<TutorialLesson["dummyDI"]>,
-  galeCharges: 5,
-  infiniteGale: false,
 };
 const shieldDummy = new ShieldPunisherDummy();
 let damage = 0,
@@ -294,26 +294,24 @@ function tutorialHub(category: TutorialCategory = tutorialView) {
   stage.className = "select tutorial";
   bar.innerHTML = "";
   const all = tutorialLessons.filter((lesson) => categoryOfLesson(lesson) === category);
-  const active = courseLessons(category);
-  const completed = active.filter((lesson) => pref.tutorialDone.includes(lesson.id)).length;
   const courseCopy: Record<TutorialCategory, [string, string, string]> = {
     fundamentals: ["Fundamentals", "Start with movement", "Learn direction, jump timing, and your first air jump."],
-    advanced: ["Advanced Movement", "Route through the air", "Dash, drift, fastfall, and move between platforms."],
-    combos: ["Combos", "Turn clean hits into a route", "Confirm a hit, build the chain, chase launches and juggle."],
-    spacing: ["Spacing", "Make the blade meet at your range", "Practice tip and hilt contact without giving up position."],
+    advanced: ["Advanced Movement", "Move through the air", "Dash, drift, fastfall, and move between platforms."],
+    combos: ["Combos", "Chain attacks", "Confirm a hit, build the chain, chase launches and juggle."],
+    spacing: ["Spacing", "Control your reach", "Practice tip and hilt contact without giving up position."],
     di: ["DI & Adaptation", "Read the launch and adjust", "The dummy changes DI. Move to the new path before your follow-up."],
-    pressure: ["Shield pressure", "Make guard a decision", "Place the blade carefully, create repeated pressure, and recognize a weakening shield."],
+    pressure: ["Shield pressure", "Break through a shield", "Place the blade carefully, create repeated pressure, and recognize a weakening shield."],
     defense: ["Shield defense", "Block, read, and punish", "Practice dash and jump exits, then attack into varied CPU recovery."],
     mastery: ["Character Mastery", "Use each fighter's edge", "Practice a personal strength, weakness or school passive in a real route."],
   };
   const copy = courseCopy[category];
-  ui.innerHTML = `<header class="courseHeader"><p class="eyebrow">PACE · PRACTICE</p><h1>Tutorial</h1><p>Learn a skill, try it on the terrace, and repeat any lesson whenever you like.</p></header>
+  ui.innerHTML = `<header class="courseHeader"><h1>Tutorial</h1></header>
     <nav class="courseTabs">${tutorialCategories.map((id) => btn("course-" + id, courseCopy[id][0], category === id ? "active" : "")).join("")}</nav>
-    <section class="courseIntro"><div><h2>${copy[1]}</h2><p>${copy[2]}</p></div><strong>${completed} / ${active.length} complete</strong></section>
+    <section class="courseIntro"><div><h2>${copy[1]}</h2><p>${copy[2]}</p></div></section>
     <div class="lessonCards">${all.map((lesson, i) => {
       const added = !lesson.optional || pref.tutorialAdded.includes(lesson.id);
       const done = pref.tutorialDone.includes(lesson.id);
-      return `<article class="lessonCard ${added ? "" : "notAdded"}"><div class="lessonCardTop"><small>${lesson.subtitle}</small><b>${done ? "DONE" : lesson.optional ? "OPTIONAL" : String(i + 1).padStart(2, "0")}</b></div><h3>${lesson.title}</h3><p>${lesson.objective}</p><div class="lessonCardActions">${lesson.optional ? btn("toggle-lesson-" + lesson.id, added ? "Remove drill" : "Add to course", added ? "plain" : "") : ""}${added ? btn("start-lesson-" + lesson.id, done ? "Practice again" : "Start lesson", "primary") : ""}</div></article>`;
+      return `<article class="lessonCard ${added ? "" : "notAdded"}"><div class="lessonCardTop"><small>${i + 1}. ${lesson.subtitle}</small><b>${done ? "DONE" : lesson.optional ? "OPTIONAL" : ""}</b></div><h3>${lesson.title}</h3><p>${lesson.objective}</p><div class="lessonCardActions">${lesson.optional ? btn("toggle-lesson-" + lesson.id, added ? "Remove drill" : "Add to course", added ? "plain" : "") : ""}${added ? btn("start-lesson-" + lesson.id, done ? "Practice again" : "Start lesson", "primary") : ""}</div></article>`;
     }).join("")}</div>
     <footer class="courseFooter">${btn("home", "Main menu")}</footer>`;
 }
@@ -324,7 +322,7 @@ function dojoHub(category: DojoCategory = dojoCategory) {
   const categories: DojoCategory[] = ["Precision", "Movement", "Offense", "Defense", "Trials"];
   const list = dojoChallenges.filter((c) => c.category === category);
   const totalGold = Object.values(pref.dojoMedals).filter((v) => v.medal === 3).length;
-  ui.innerHTML = `<header class="courseHeader"><p class="eyebrow">PACE · DOJO</p><h1>Dojo</h1><p>Choose a trial. Every school and every technique is available from the start.</p></header><nav class="courseTabs">${categories.map((c) => btn("dojoCategory-" + c, c, category === c ? "active" : "")).join("")}</nav><section class="courseIntro"><div><h2>${category}</h2><p>${list.length} challenges · ${totalGold} gold medals earned</p></div>${list.some(c=>c.kind==="duel"&&c.id!=="grandmaster")?`<label>CPU difficulty<select id="level">${options(levels, pref.level)}</select></label>`:""}</section><div class="lessonCards dojoCards">${list.map((c) => {const save=pref.dojoMedals[c.id], medal=save?.medal?( ["","BRONZE","SILVER","GOLD"][save.medal]):"—";return `<article class="lessonCard"><div class="lessonCardTop"><small>${c.id==="grandmaster"?"FINAL TRIAL":c.kind === "fixed" ? "FIXED CHALLENGE" : "CPU DUEL"}</small><b class="${save?.medal===3?"goldMedal":""}">${medal}${save?.mastery?" · MASTER":""}</b></div><h3>${c.name}</h3><p>${c.objective}</p><small>${c.fighter !== undefined ? "Required fighter: " + roster[c.fighter].name + " · " : ""}${save?.best ? "Best time: " + save.best + "f · " : ""}${save ? "Damage taken: " + (save.damage ?? 0) : "Not cleared"}</small><div class="lessonCardActions">${btn("dojoStart-"+c.id, save?"Retry":"Begin", "primary")}</div></article>`}).join("")}</div><footer class="courseFooter">${btn("home", "Main menu")}</footer>`;
+  ui.innerHTML = `<header class="courseHeader"><h1>Dojo</h1></header><nav class="courseTabs">${categories.map((c) => btn("dojoCategory-" + c, c, category === c ? "active" : "")).join("")}</nav><section class="courseIntro"><div><h2>${category}</h2>${totalGold ? `<p>Gold medals · ${totalGold}</p>` : ""}</div>${list.some(c=>c.kind==="duel"&&c.id!=="grandmaster")?`<label>CPU difficulty<select id="level">${options(levels, pref.level)}</select></label>`:""}</section><div class="lessonCards dojoCards">${list.map((c) => {const save=pref.dojoMedals[c.id], medal=save?.medal?( ["","BRONZE","SILVER","GOLD"][save.medal]):"";return `<article class="lessonCard"><div class="lessonCardTop"><small>${c.id==="grandmaster"?"FINAL TRIAL":c.kind === "fixed" ? "FIXED CHALLENGE" : "CPU DUEL"}</small><b class="${save?.medal===3?"goldMedal":""}">${medal}${save?.mastery?" · MASTER":""}</b></div><h3>${c.name}</h3><p>${c.objective}</p><small>${c.fighter !== undefined ? "Required fighter: " + roster[c.fighter].name + (save ? " · " : "") : ""}${save?.best ? "Best time: " + save.best + "f · " : ""}${save ? "Damage taken: " + (save.damage ?? 0) : ""}</small><div class="lessonCardActions">${btn("dojoStart-"+c.id, save?"Retry":"Begin", "primary")}</div></article>`}).join("")}</div><footer class="courseFooter">${btn("home", "Main menu")}</footer>`;
   const fighterLabel=document.createElement("label"); fighterLabel.textContent="Fighter";
   const fighterSelect=document.createElement("select"); fighterSelect.id="dojoFighter";
   fighterSelect.innerHTML=options(roster.map((f)=>f.name),selected);
@@ -355,7 +353,7 @@ function startDojo(id: string, confirmed = false) {
   dojoBestOf=dojoRun.best;
   const cue=c.tip;
   $("frame").insertAdjacentHTML("beforeend",`<aside class="tenguCoach" id="tenguCoach">${tenguFace(pref.motion)}<p id="lessonSpeech" aria-live="polite">${cue}</p></aside>`);
-  bar.innerHTML=`<section class="lessonHud"><div class="lessonHudCopy"><small>DOJO · ${c.category}</small><h2>${c.name}</h2><strong id="dojoStatus">${master?"KARASU · GRANDMASTER":"0 / "+c.target}</strong><small>${c.objective}</small></div><div class="lessonHudActions">${btn("dojoRetry","Retry")}${btn("dojoHub","Challenges")}${btn("dojoNext","Next challenge")}</div></section>${btn("menu","Menu")}`;
+  bar.innerHTML=`<section class="lessonHud"><div class="lessonHudCopy"><small>DOJO · ${c.category}</small><h2>${c.name}</h2><strong id="dojoStatus">${master?"Karasu":"0 / "+c.target}</strong><small>${c.objective}</small></div><div class="lessonHudActions">${btn("dojoRetry","Retry")}${btn("dojoHub","Challenges")}${btn("dojoNext","Next challenge")}</div></section>${btn("menu","Menu")}`;
 }
 function tutorialDI(g: Game, setting: NonNullable<TutorialLesson["dummyDI"]>) {
   const outward=g.p[1].x>=g.p[0].x?K.right:K.left, inward=outward===K.right?K.left:K.right;
@@ -483,13 +481,20 @@ function exactEffect(kind: string, amount: number, strength: boolean) {
     directionalInfluence: (n) => `${n}% DI authority`, outgoingKnockback: (n) => `${n}% outgoing knockback`,
     shieldstunReceived: (n) => `${n}% ${strength ? "less" : "more"} shieldstun received`, jumpHeight: (n) => `${n}% jump height`,
     shieldDurability: (n) => `${n}% shield durability`,
-    galeForce: () => `unlimited armored launching attacks · press Shield as the dash starts or just after`,
+    galeForce: () => `armored dash that launches opponents · press Shield as the dash starts or just after`,
     fragileGuard: () => "20% less shield durability · 30% more shieldstun received",
   };
   return kind === "fragileGuard" ? text[kind](pct) : `${sign} ${text[kind]?.(pct) ?? kind}`;
 }
+function karasuControls() {
+  return `<p><b>Gale Force</b> · Press Shield as you dash.</p><p><b>Teleport</b> · On the ground or in midair, hold Shield (<kbd>${key(6)}</kbd>) and tap Attack (<kbd>${key(5)}</kbd>) to teleport to a random spot.</p><p><b>Rising combo</b> · When the black seal appears, tap Attack (<kbd>${key(5)}</kbd>) 1–3 times for one rising hit per tap. The third hit spikes your rival straight down and teleports you away.</p>`;
+}
 function selectedFighterSummary(id: number, activeRules=matchRules) {
-  if(id===karasuId){const m=fighterStats(id);return `<article class="fighterSummary masterSummary"><small>CHALLENGE THE MASTER · NONCOMPETITIVE</small><h2>KARASU</h2><p>Master of the Three Schools. All shared school passives and strengths, no individual weaknesses.</p><p>Blade ×${bladeMultiplier(id,1).toFixed(2)} · Tailwind · Immovable · ${m.jumps+1} total jumps · ${rules.galeForce.charges} Gale charges · ${m.shieldMax} shield · ${(m.di*100).toFixed(2)}% DI input weight.</p></article>`;}
+  if (id === karasuId) return `<details class="masterSummary">
+    <summary>Karasu Tengu <span>Abilities & controls</span></summary>
+    <p>Karasu has all three school passives and every fighter’s strengths, with no individual weaknesses.</p>
+    ${karasuControls()}
+  </details>`;
   const f = fighterConfig[id], school = schools[f.school];
   const disabled=(kind:string)=>(kind==="shieldDurability"||kind==="shieldstunReceived")&&!activeRules.shield||(kind==="noAirShield")&&(!activeRules.shield||!activeRules.airShield)||(kind==="extraAirJump")&&!activeRules.aerialJumps;
   const note=[f.strength,f.weakness].filter(e=>disabled(e.kind)).map(e=>`${e.kind==="extraAirJump"?"Aerial jumps are disabled":e.kind.includes("shield")||e.kind==="noAirShield"||e.kind==="fragileGuard"?"Shielding is disabled by these rules":"This effect is disabled"}.`)[0];
@@ -506,7 +511,7 @@ function schoolsGuide() {
     }).join("")}</section>`;
   }).join("");
   const master=fighterStats(karasuId);
-  popup("Schools & Fighters", `<p class="schoolBaseline">All nine share HP, sword, frame data, hurtboxes, and baseline movement. Each also carries one school passive, one strength, and one weakness.</p><div class="schoolGrid">${columns}</div><div class="bladeDiagram"><b>Blade contact</b><span>HILT · 0–35%</span><i></i><span>35–75% · MIDDLE</span><i></i><span>75–100% · TIP</span><small>Rei and Ren scale smoothly along the sword; the center of the blade stays neutral.</small></div><details class="schoolFrame"><summary>Exact passives and frame data</summary><p>${schoolPassives.blade.name}: +10% damage to the first unshielded hit of each combo; no extra launch or hitstun.</p><p>${schoolPassives.wind.detail}</p><p>${schoolPassives.mountain.detail}</p><p>Kaze · Gale Force: unlimited activations; startup ${rules.galeForce.startup}; active and armored ${rules.galeForce.activeFirst}–${rules.galeForce.activeLast}; ${rules.galeForce.damage} damage; ${rules.galeForce.hitstun} hitstun; ${rules.galeForce.whiffRecovery}f whiff recovery. On hit it refreshes his aerial dash. Fragile Guard is −20% maximum shield and +30% shieldstun received. On shield, defender and attacker shieldstun modifiers multiply.</p><hr><p><b>Karasu Tengu · Dojo Grandmaster.</b> Uniform ×${bladeMultiplier(karasuId,1).toFixed(2)} blade strength, First Blood, Tailwind, Immovable, ${master.jumps+1} total jumps, ${rules.galeForce.charges} Gale charges, ${Math.round(master.airDrift*100)}% air drift, ${Math.round(master.di*100)}% DI input weight, ${master.shieldMax} shield and ${Math.round((1-master.shieldstunReceived)*100)}% less shieldstun received. He inherits Kaede’s +20% shieldstun inflicted. The current Aki definition is +30% shield durability, not shield regeneration; the boss follows that live value.</p></details><div class="row">${btn("practiceSelected", "Train with " + roster[selected].name, "primary")}</div>`, "Settings");
+  popup("Schools & Fighters", `<p class="schoolBaseline">All nine share HP, sword, frame data, hurtboxes, and baseline movement. Each also carries one school passive, one strength, and one weakness.</p><div class="schoolGrid">${columns}</div><div class="bladeDiagram"><b>Blade contact</b><span>HILT · 0–35%</span><i></i><span>35–75% · MIDDLE</span><i></i><span>75–100% · TIP</span><small>Rei and Ren scale smoothly along the sword; the center of the blade stays neutral.</small></div><details class="schoolFrame"><summary>Exact passives and frame data</summary><p>${schoolPassives.blade.name}: +10% damage to the first unshielded hit of each combo; no extra launch or hitstun.</p><p>${schoolPassives.wind.detail}</p><p>${schoolPassives.mountain.detail}</p><p>Kaze · Gale Force: startup ${rules.galeForce.startup}; active and armored ${rules.galeForce.activeFirst}–${rules.galeForce.activeLast}; ${rules.galeForce.damage} damage; ${rules.galeForce.hitstun} hitstun; ${rules.galeForce.whiffRecovery}f whiff recovery. On hit it refreshes his aerial dash. Fragile Guard is −20% maximum shield and +30% shieldstun received. On shield, defender and attacker shieldstun modifiers multiply.</p><hr><p><b>Karasu Tengu · Dojo Grandmaster.</b> Uniform ×${bladeMultiplier(karasuId,1).toFixed(2)} blade strength, First Blood, Tailwind, Immovable, ${master.jumps+1} total jumps, Gale Force, ${Math.round(master.airDrift*100)}% air drift, ${Math.round(master.di*100)}% DI input weight, ${master.shieldMax} shield and ${Math.round((1-master.shieldstunReceived)*100)}% less shieldstun received. He inflicts 20% more shieldstun.</p>${karasuControls()}</details><div class="row">${btn("practiceSelected", "Train with " + (selected === karasuId ? "Karasu" : roster[selected].name), "primary")}</div>`, "Settings");
   modal.querySelectorAll<HTMLCanvasElement>("canvas[data-school]").forEach((el) => {
     const id = el.dataset.school as keyof typeof schools;
     schoolEmblem(el.getContext("2d")!, id, schools[id].accent);
@@ -521,26 +526,26 @@ function guide() {
 <p><b>${key(4)}</b> Release during the six-frame jump squat for a short hop, or hold through takeoff for height. Press again in air. Tap Down to drop through a platform or accelerate after the apex.</p>
 <p><b>${key(5)}</b> Tap three times for a chain. Aim forward, up or down for different slashes. Attack while running for a lunge. In the air, use back for a reverse cut or no direction for a sweep.</p>
 <p><b>Three schools.</b> Blade fighters gain 10% damage on the first unshielded hit of each combo. Wind gains 6% movement speed, acceleration, dashes, and turnaround. A Mountain block cuts pushback for both fighters by 90%.</p>
-<p><b>Kaze · Gale Force.</b> Press Shield as a ground or air dash starts, or during its first seven frames, to activate it. Kaze has unlimited uses. Attack remains a normal sword input. Frames 3–12 are armored; a hit launches upward and refreshes his aerial dash. A blocked bash ends immediately and gives the defender about 5 frames. Fragile Guard has 20% less shield and receives 30% more shieldstun.</p>
-<p><b>Karasu Tengu.</b> Complete every Tutorial lesson to unlock him as a CPU rival and Training dummy. He carries every school passive and fighter strength, with none of the individual weaknesses. The final Dojo trial opens after all 23 earlier clears. Challenge the Master is noncompetitive.</p>
+<p><b>Kaze · Gale Force.</b> Press Shield as a ground or air dash starts, or during its first seven frames, to activate it. Attack remains a normal sword input. Frames 3–12 are armored; a hit launches upward and refreshes his aerial dash. A blocked bash ends immediately and gives the defender about 5 frames. Fragile Guard has 20% less shield and receives 30% more shieldstun.</p>
+<p><b>Karasu Tengu.</b> Complete every Tutorial lesson to unlock him as a CPU rival and Training dummy. He carries every school passive and fighter strength, with none of the individual weaknesses. The final Dojo trial opens after all 23 earlier clears. Challenge the Master is noncompetitive.</p>${karasuControls()}
 <p><b>${key(6)}</b> Hold to guard on the ground or in the air; you keep falling while shielded. Release to recharge. Tap just before hitting a surface to recover faster.</p>
 <p>Steer during impact freeze to bend your launch. DI now supplies 35% of the launch vector (Daigo 43.75%); avoid the first hit, and tech a wall or platform with a fresh Shield press.</p></div>`,
     "Settings",
   );
 }
 function rulesSummary(r: MatchRules) {
-  if(r.preset==="challenge-master")return `Noncompetitive · one Karasu player versus one ordinary fighter · 100 HP · best of ${r.bestOf}`;
-  if(r.preset==="standard")return `100 HP each · 90s · best of ${r.bestOf} · shield, air jumps and air dash on`;
-  if(r.preset==="one-cut")return `1 HP each · first damage wins · best of ${r.bestOf} · shield and defensive tech on`;
-  if(r.preset==="blitz")return `100 HP each · 30s · best of ${r.bestOf} · timeout goes to higher HP · shield and aerial movement on`;
-  if(r.preset==="endurance")return `300 HP each · 180s · best of ${r.bestOf} · standard shield and aerial movement`;
-  if(r.preset==="iron-duel")return `100 HP each · 90s · best of ${r.bestOf} · shield off · impact tech on`;
-  if(r.preset==="mirror")return `100 HP each · 90s · best of ${r.bestOf} · shared fighter · costumes separate`;
-  if(r.preset==="king-of-the-hill")return `100 HP each · center control · first to 30s uncontested · knockout resets health`;
-  if(r.preset==="classic")return `100 HP each · 90s · best of ${r.bestOf} · no aerial jumps or air dash · aerial attacks and fastfall on`;
-  if(r.preset==="random-duel")return `100 HP each · 90s · best of ${r.bestOf} · fighters, costumes and stage seeded per match`;
-  const timer=r.timer?`${Math.floor(r.timer/60)}s`:"control objective";
-  return `${r.hp[0]}/${r.hp[1]} HP · ${timer} · best of ${r.bestOf} · shield ${r.shield?"on":"off"} · air shield ${r.airShield?"on":"off"} · aerial jumps ${r.aerialJumps?"on":"off"} · air dash ${r.airDashing?"on":"off"} · damage ×${r.damage} · knockback ×${r.knockback} · random fighters ${r.randomFighters?"on":"off"} · random stage ${r.randomStage?"on":"off"}`;
+  switch (r.preset) {
+    case "challenge-master": return "Noncompetitive · one Karasu player per match";
+    case "one-cut": return "First hit wins";
+    case "blitz": return "30 seconds · Higher HP wins at timeout";
+    case "endurance": return "300 HP · 3 minutes";
+    case "iron-duel": return "No shields";
+    case "mirror": return "Both players use the same fighter";
+    case "king-of-the-hill": return "Hold the center uncontested for 30 seconds. Knockouts reset health.";
+    case "classic": return "No aerial jumps or air dashes";
+    case "random-duel": return "Random fighters, costumes and stage";
+    default: return "";
+  }
 }
 function customRulesPanel(r:MatchRules,disabled=false){
   return `<div class="customRules"><label>P1 HP<input type="number" id="ruleHp0" min="1" max="999" value="${r.hp[0]}" ${disabled?"disabled":""}></label><label>P2 HP<input type="number" id="ruleHp1" min="1" max="999" value="${r.hp[1]}" ${disabled?"disabled":""}></label><label>Timer (seconds; 0 = none)<input type="number" id="ruleTimer" min="0" max="360" value="${Math.round(r.timer/60)}" ${disabled?"disabled":""}></label><label>Format<select id="ruleBestOf" ${disabled?"disabled":""}>${options(["Best of 1","Best of 3","Best of 5"],r.bestOf===1?0:r.bestOf===5?2:1)}</select></label>${toggle("ruleShield","Shielding",r.shield,disabled)}${toggle("ruleAirShield","Air shielding",r.airShield,disabled)}${toggle("ruleJumps","Aerial jumps",r.aerialJumps,disabled)}${toggle("ruleAirDash","Aerial dash",r.airDashing,disabled)}<label>Damage ×<input type="number" id="ruleDamage" min="0.25" max="3" step="0.05" value="${r.damage}" ${disabled?"disabled":""}></label><label>Knockback ×<input type="number" id="ruleKnockback" min="0.25" max="3" step="0.05" value="${r.knockback}" ${disabled?"disabled":""}></label>${toggle("ruleRandomFighters","Random fighters",r.randomFighters,disabled)}${toggle("ruleRandomStage","Random stage",r.randomStage,disabled)}${btn("standardRules","Reset to Standard")}</div>`;
@@ -558,7 +563,8 @@ function lobby() {
   if(n?.ruleset)matchRules=n.ruleset;
   const ruleIds=Object.keys(rulesetNames) as RulesetId[];
   const activeRules=n?.ruleset??matchRules;
-  const rulesPanel=`<section class="matchRules"><label>Ruleset<select id="ruleset" ${n?.i?"disabled":""}>${ruleIds.map((id,i)=>`<option value="${id}" ${activeRules.preset===id?"selected":""}>${rulesetNames[id]}</option>`).join("")}</select></label><small>${rulesSummary(activeRules)}</small>${activeRules.preset==="custom"?customRulesPanel(activeRules,n?.i===1):""}</section>`;
+  const summary = rulesSummary(activeRules);
+  const rulesPanel=`<section class="matchRules"><label>Ruleset<select id="ruleset" ${n?.i?"disabled":""}>${ruleIds.map((id,i)=>`<option value="${id}" ${activeRules.preset===id?"selected":""}>${rulesetNames[id]}</option>`).join("")}</select></label>${summary ? `<small>${summary}</small>` : ""}${activeRules.preset==="custom"?customRulesPanel(activeRules,n?.i===1):""}</section>`;
   ui.innerHTML = `<h1>Choose your fighter</h1>
  ${
    n
@@ -568,7 +574,7 @@ function lobby() {
          enemy,
        )}</select></label>${mode === "cpu" ? `<label>Match <select id="bestOf">${options(["Best of 1", "Best of 3", "Best of 5"], pref.bestOf===1?0:pref.bestOf===5?2:1)}</select></label><select aria-label="CPU difficulty" id="level">${options(levels, pref.level)}</select>` : ""}</div>`
  }
- ${rulesPanel}<div class="costumePick">V · Costume ${pref.costume + 1}/4</div><div class="schoolSelect">${schoolOrder.map(({ id, fighters }) => `<section class="schoolSelectColumn" style="--school:${schools[id].accent}"><header><canvas width="22" height="22" data-school="${id}"></canvas>${schools[id].name.replace("School of the ", "")}</header>${fighters.map((i) => {const r=roster[i];return btn("pick" + i, `<span class="selectPortrait"><canvas width="32" height="32" data-portrait="${i}"></canvas><canvas width="12" height="12" data-school="${r.school}"></canvas></span><em>${r.name}</em><small>${r.title}</small><b>${i === selected ? "YOU " : ""}${other === i && (!n || n.connected[1 - n.i]) ? "RIVAL" : ""}</b>`, selected === i ? "active" : "")}).join("")}</section>`).join("")}</div>${activeRules.preset==="challenge-master"?btn("pick9", "Karasu Tengu · Master (noncompetitive)", selected===karasuId?"active":""):""}${selectedFighterSummary(selected,activeRules)}
+ ${rulesPanel}<div class="costumePick">V · Costume ${pref.costume + 1}/4</div><div class="schoolSelect">${schoolOrder.map(({ id, fighters }) => `<section class="schoolSelectColumn" style="--school:${schools[id].accent}"><header><canvas width="22" height="22" data-school="${id}"></canvas>${schools[id].name.replace("School of the ", "")}</header>${fighters.map((i) => {const r=roster[i];return btn("pick" + i, `<span class="selectPortrait"><canvas width="32" height="32" data-portrait="${i}"></canvas><canvas width="12" height="12" data-school="${r.school}"></canvas></span><em>${r.name}</em><small>${r.title}</small><b>${i === selected ? "YOU " : ""}${other === i && (!n || n.connected[1 - n.i]) ? "RIVAL" : ""}</b>`, selected === i ? "active" : "")}).join("")}</section>`).join("")}</div>${activeRules.preset==="challenge-master"?btn("pick9", "Karasu Tengu", selected===karasuId?"active":""):""}${selectedFighterSummary(selected,activeRules)}
  <div class="maps">${stages.map((s, i) => btn("stage" + i, `<canvas width="240" height="135"></canvas>${s}`, i === show ? "active" : "")).join("")}</div>
  <div class="row">${btn("home", "Back")}${btn("start", n ? (n.ready[n.i] ? "Unready" : "Ready") : mode === "cpu" ? "Start match" : "Start training", "primary")}</div>`;
   ui.querySelectorAll<HTMLCanvasElement>("canvas[data-portrait]").forEach((el) => {
@@ -627,10 +633,6 @@ function play() {
   shieldDummy.reset();
   ai = enemy===karasuId ? grandmaster(++seed) : bot(pref.level, ++seed);
   game = net?.game || create(selected, enemy, mode === "training", arena, matchRules.bestOf, [pref.costume, (pref.costume + 1) % 4], undefined, matchRules);
-  if (game.training) {
-    game.infiniteGale = train.infiniteGale;
-    if (game.p[0].id === 7) game.p[0].galeCharges = train.galeCharges;
-  }
   bar.innerHTML =
     '<span id="info"></span><span>' +
     (game.training ? btn("tools", "Training tools") : "") +
@@ -644,7 +646,7 @@ function tools() {
  <label>Attack<select id="attack">${options(["Chain", "Forward", "Up", "Low", "Neutral air", "Forward air", "Back air", "Up air", "Down air"], train.attack)}</select></label>
  <label>Interval<select id="interval">${[45, 65, 90, 120].map((v) => `<option ${v === train.interval ? "selected" : ""} value="${v}">${v} frames</option>`).join("")}</select></label>
  <label>Dummy DI<select id="di">${options(["none","inward","outward","up","down","up + inward","up + outward","down + inward","down + outward","random per combo","random per hit"],["none","inward","outward","up","down","upIn","upOut","downIn","downOut","randomCombo","randomHit"].indexOf(train.di))}</select></label>
- <div class="schoolPassive"><b>Kaze Gale · Unlimited</b> ${toggle("boxes", "Show geometry", train.boxes) + toggle("shield", "Player infinite shield", train.shield)}</div>
+ <div class="row">${toggle("boxes", "Show geometry", train.boxes) + toggle("shield", "Player infinite shield", train.shield)}</div>
  <div class="row">${btn("reset", "Reset " + key(8)) + btn("heal", "Heal " + key(9)) + btn("pause", (paused ? "Unpause " : "Pause ") + key(10)) + btn("frame", "Step " + key(11))}</div>`,
   );
 }
@@ -672,7 +674,7 @@ async function accountView(tab = "online") {
       "Account",
       '<form id="auth"><input name="username" required placeholder="Username" autocomplete="username"><input name="password" type="password" required placeholder="Password" autocomplete="current-password"><button class="primary">Log in</button>' +
         btn("register", "Register") +
-        "</form><small>Guest play is always available. Sign in to save statistics.</small>",
+        "</form><small>Sign in to save statistics.</small>",
     );
   const s = tab === "cpu" ? profile.cpu : profile.online;
   const rate = (w: number, n: number) =>
@@ -959,12 +961,8 @@ document.onchange = (e) => {
     net?.select(selected, false, net.stage, pref.bestOf, pref.costume,matchRules);
   } else if (k === "di") {
     train.di = (["none","inward","outward","up","down","upIn","upOut","downIn","downOut","randomCombo","randomHit"] as const)[Number(v)] ?? "none";
-  } else if (k === "galeCharges") {
-    train.galeCharges = Math.max(0, Math.min(5, Number(v) || 0));
-    if (game?.training && game.p[0].id === 7) game.p[0].galeCharges = train.galeCharges;
   } else if (k in train) {
     Object.assign(train, { [k]: v });
-    if (k === "infiniteGale" && game?.training) game.infiniteGale = !!v;
     if (k === "dummy") shieldDummy.reset();
   }
   else if (
@@ -986,6 +984,12 @@ function scaling() {
 scaling();
 function index(code: string) {
   return pref.keys.indexOf(physicalCode(code));
+}
+function modifierBound(name: string, pressed: string) {
+  return ["Left", "Right"].some(side => {
+    const code = name + side;
+    return mask(code) && (down.has(code) || pressed === code);
+  });
 }
 function mask(code: string) {
   return inputMask(code, pref.keys);
@@ -1038,9 +1042,9 @@ window.onkeydown = (e) => {
     ended ||
     modal.open ||
     i < 0 ||
-    e.altKey ||
-    e.metaKey ||
-    e.ctrlKey
+    (e.altKey && !modifierBound("Alt", e.code)) ||
+    (e.metaKey && !modifierBound("Meta", e.code)) ||
+    (e.ctrlKey && !modifierBound("Control", e.code))
   )
     return;
   e.preventDefault();
@@ -1051,6 +1055,10 @@ window.onkeydown = (e) => {
   }
   down.add(e.code);
   press |= mask(e.code);
+  // Preserve the chord if Shield is released before the next simulation tick.
+  if (game.ruleset.preset === "challenge-master" && game.p[net?.i ?? 0].id === karasuId && (mask(e.code) & K.attack)) {
+    for (const held of down) press |= mask(held) & K.shield;
+  }
 };
 window.onkeyup = (e) => {
   down.delete(e.code);
@@ -1097,7 +1105,6 @@ function tick() {
   }
   const g = game;
   g.infiniteShield = g.training && train.shield;
-  g.infiniteGale = g.training && train.infiniteGale;
   g.p[1].infiniteGuard = g.training && mode === "training" && train.dummy === 1;
   let other = mode === "dojo"
     ? dojoOpponent(g)
@@ -1183,7 +1190,7 @@ function draw(t: number) {
       t,
       net?.names || [
         profile?.username || "You",
-        g.training ? (g.p[1].id===karasuId?"Karasu · Master":"Dummy") : g.p[1].id===karasuId?"KARASU · GRANDMASTER":"CPU · " + levels[pref.level],
+        g.training ? (g.p[1].id===karasuId?"Karasu · Master":"Dummy") : g.p[1].id===karasuId?"Karasu":"CPU",
       ],
       pref.motion,
       g.training && train.boxes,

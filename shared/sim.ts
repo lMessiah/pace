@@ -122,7 +122,7 @@ export function fighterStats(id: number) {
 }
 export const isKarasu = (id: number) => id === karasuId;
 export const hasGaleForce = (id: number) => id === 7 || id === karasuId;
-export const unlimitedGaleForce = (id: number) => id === 7;
+export const unlimitedGaleForce = hasGaleForce;
 const canActivateGale = (g: Game, f: Fighter) => unlimitedGaleForce(f.id) || (g.training && g.infiniteGale) || f.galeCharges > 0;
 export const rules = {
   min: 30,
@@ -458,39 +458,53 @@ function bossRandom(seed: number, sequence: number, salt: number) {
   value = Math.imul(value ^ (value >>> 16), 0x45d9f3b) >>> 0;
   return (value ^ (value >>> 16)) >>> 0;
 }
-function masterTeleportDestination(g: Game, owner: number, route: number, origin: { x: number; y: number; platform: number }) {
-  const boss = g.p[owner], opponent = g.p[1 - owner];
+// Keep route IDs stable for snapshots and the spike's hitstop handling.
+const teleportRoute = { far: 0, behind: 2, origin: 3, spike: 4 } as const;
+
+function behindLanding(g: Game, owner: number) {
+  const rival = g.p[1 - owner];
   const layout = platforms(g.stage, g.clock);
-  const floor = layout[0] ?? { x: 0, y: 231, w: 480 };
-  const clampX = (p: { x: number; w: number }, x: number) => round(Math.max(p.x + 12, Math.min(p.x + p.w - 12, x)));
-  if (route === 0) {
-    const above = layout.map((p, index) => ({ p, index })).filter(({ p }) => p.y < opponent.y - 20);
-    const target = above.sort((a, b) => Math.abs(a.p.x + a.p.w / 2 - opponent.x) - Math.abs(b.p.x + b.p.w / 2 - opponent.x))[0] ??
-      layout.map((p, index) => ({ p, index })).filter(({ p }) => p.y < floor.y).sort((a, b) => b.p.y - a.p.y)[0];
-    if (target) return { x: clampX(target.p, opponent.x), y: target.p.y, platform: target.index };
-  } else if (route === 1) {
-    const below = layout.map((p, index) => ({ p, index })).filter(({ p }) => p.y > opponent.y + 20).sort((a, b) => a.p.y - b.p.y)[0];
-    const target = below ?? { p: floor, index: 0 };
-    return { x: clampX(target.p, opponent.x), y: target.p.y, platform: target.index };
-  } else if (route === 2) {
-    const target = layout[opponent.platform] ?? floor;
-    const index = layout[opponent.platform] ? opponent.platform : 0;
-    const behind = opponent.x - opponent.face * 58;
-    return { x: clampX(target, behind), y: target.y, platform: index };
-  }
-  const oldPlatform = layout[origin.platform];
-  if (oldPlatform) return { x: clampX(oldPlatform, origin.x), y: oldPlatform.y, platform: origin.platform };
   const edge = bounds(g.stage);
-  return { x: round(Math.max(edge.min + 12, Math.min(edge.max - 12, origin.x))), y: origin.y, platform: -1 };
+  // On the boat the camera bounds include open water beyond both ends.
+  const left = Math.max(edge.min, Math.min(...layout.map(p => p.x)));
+  const right = Math.min(edge.max, Math.max(...layout.map(p => p.x + p.w)));
+  const x = round(Math.max(left, Math.min(right, rival.x - rival.face * 58)));
+  if ((rival.x - x) * rival.face < R.body) return distantLanding(g, owner);
+
+  // Follow the rival's height in the air or off the end of a narrow ledge.
+  if (g.stage === boatStage) {
+    const deck = layout.findIndex(p => inside(x, p));
+    if (deck < 0) return distantLanding(g, owner);
+    if (rival.platform >= 0 || rival.y >= layout[deck].y)
+      return { x, y: layout[deck].y, platform: deck };
+  }
+  const p = layout[rival.platform];
+  if (p && inside(x, p)) return { x, y: p.y, platform: rival.platform };
+  return { x, y: rival.y, platform: -1 };
+}
+function distantLanding(g: Game, owner: number) {
+  const edge = bounds(g.stage);
+  const opponent = g.p[1 - owner];
+  const spots = platforms(g.stage, g.clock).flatMap((p, platform) => {
+    const left = Math.max(edge.min, p.x + 12), right = Math.min(edge.max, p.x + p.w - 12);
+    return Array.from({length: 9}, (_, k) => ({x: round(left + (right-left)*k/8), y:p.y, platform}));
+  }).filter(p => Math.abs(p.x - opponent.x) >= 90);
+  return spots[bossRandom(g.ruleset.seed, g.masterTeleportSequence, 0x5350494b) % spots.length];
 }
 function masterTeleport(g: Game) {
-  let teleport = g.masterTeleport;
+  const teleport = g.masterTeleport;
   if (teleport) {
     const boss = g.p[teleport.owner];
     teleport.timer--;
     boss.t = 30 - teleport.timer;
     boss.left = Math.max(0, teleport.timer);
     if (teleport.timer <= 0) {
+      if (teleport.route === teleportRoute.far || teleport.route === teleportRoute.spike)
+        Object.assign(teleport, distantLanding(g, teleport.owner));
+      else if (teleport.route === teleportRoute.behind)
+        Object.assign(teleport, behindLanding(g, teleport.owner));
+      const landing = platforms(g.stage, g.clock)[teleport.platform];
+      if (landing) teleport.y = landing.y;
       boss.x = teleport.x;
       boss.y = teleport.y;
       boss.vx = boss.vy = 0;
@@ -505,22 +519,40 @@ function masterTeleport(g: Game) {
     return;
   }
   const owner = g.p.findIndex((f) => f.id === 9);
-  if (owner < 0 || g.clock < g.masterTeleportNext) return;
+  if (owner < 0) return;
   const boss = g.p[owner];
-  if (boss.move === "pursuit" || ["hit", "ko", "victory", "shield", "attack", "galePlant"].includes(boss.state)) {
-    g.masterTeleportNext = g.clock + 24;
-    return;
+  if (g.ruleset.preset === "challenge-master") {
+    if (boss.broken || boss.guard || boss.move === "gale" || boss.move === "pursuit") return;
+    const shieldFirst = (boss.edge & K.attack) && (boss.aim & K.shield) &&
+      (playable(boss) || boss.state === "shield");
+    // A simultaneous chord can straddle frames. Only cancel the first
+    // two startup frames of a fresh, unconnected ordinary attack.
+    const attackFirst = (boss.edge & K.shield) && (boss.prev & K.attack) &&
+      boss.state === "attack" && boss.t <= 2 && !boss.spent && !boss.crescent;
+    if (!shieldFirst && !attackFirst) return;
+  } else {
+    if (g.clock < g.masterTeleportNext) return;
+    if (boss.move === "pursuit" || ["hit", "ko", "victory", "shield", "attack", "galePlant"].includes(boss.state)) {
+      g.masterTeleportNext = g.clock + 24;
+      return;
+    }
   }
+  vanish(g, owner, false);
+}
+function vanish(g: Game, owner: number, spike: boolean) {
+  const boss = g.p[owner];
   const sequence = g.masterTeleportSequence++;
-  const route = bossRandom(g.ruleset.seed, sequence, 0x54504f52) % 4;
-  const origin = { x: boss.x, y: boss.y, platform: boss.platform };
-  const destination = route === 3 ? masterTeleportDestination(g, owner, 3, origin) : masterTeleportDestination(g, owner, route, origin);
-  g.masterTeleport = { owner, timer: 30, route, ...destination };
+  const roll = bossRandom(g.ruleset.seed, sequence, 0x54504f52) % 10;
+  const route = spike ? teleportRoute.spike : roll < 6 ? teleportRoute.far
+    : roll < 9 ? teleportRoute.behind : teleportRoute.origin;
+  const { x, y, platform } = boss;
+  g.masterTeleport = { owner, timer: 30, route, x, y, platform };
   g.masterTeleportNext = g.clock + 330 + bossRandom(g.ruleset.seed, sequence, 0x54504e58) % 210;
   emit(g, owner, "masterVanish", boss.x, boss.y, route);
   boss.vx = boss.vy = 0;
   boss.platform = -1;
-  boss.attack = boss.jump = boss.dash = 0;
+  boss.edge = boss.bufferShield = boss.attack = boss.jump = boss.dash = 0;
+  boss.invuln = 0;
   state(boss, "masterVanish", 30);
 }
 function playable(f: Fighter) {
@@ -531,6 +563,11 @@ function playable(f: Fighter) {
 function capture(g: Game, f: Fighter, key: number) {
   const e = key & ~f.prev;
   f.prev = key;
+  if (f.state === "masterVanish") return;
+  if (f.crescent && f.crescent.taps !== undefined) {
+    if (e & K.attack) f.crescent.taps = Math.min(3, f.crescent.taps + 1);
+    return;
+  }
   f.edge |= e;
   if (e & K.attack && f.state !== "galeRecovery") {
     f.attack = R.buffer;
@@ -622,10 +659,34 @@ function actions(g: Game, i: number) {
   const squat = f.id === karasuId ? 2 : R.squat;
   // The confirmed third hit holds the opponent through the rising cut.
   // Both positions come from the impact snapshot, including during rollback.
-  const arc = f.crescent;
+  let arc = f.crescent;
+  const target = g.p[1 - i];
+  // The seal outlasts the return arc. Allow a reaction after recovery
+  // only while the original fourth hit still has the rival in stun.
+  if (f.sealUntil !== undefined) {
+    if (g.tick > f.sealUntil || target.combo !== 4 || target.state !== "hit" ||
+        (!arc && !playable(f) && f.state !== "land")) delete f.sealUntil;
+    else if (!arc && (f.edge & K.attack)) {
+      arc = {x:f.x, y:f.y, targetX:target.x, targetY:target.y, taps:1};
+    }
+  }
+  if (arc?.taps && (f.connected || f.sealUntil !== undefined) && arc.taps > (arc.rung ?? 0) && target.state === "hit" && target.hp > 0) {
+    delete f.sealUntil;
+    f.platform = -1;
+    f.fast = false;
+    const rung = (arc.rung ?? 0) + 1;
+    strike(f, "crescent");
+    f.vx = f.vy = 0;
+    target.platform = -1;
+    arc = f.crescent = { taps: arc.taps, rung, x:f.x, y:f.y, targetX:target.x,
+      liftFrom:target.y, targetY:Math.max(R.ceiling + 23, target.y - 27) };
+  }
   if (arc && f.left > 0) {
     const t = ++f.t;
     f.left--;
+    if (arc.liftFrom !== undefined && !f.spent) {
+      target.y = round(arc.liftFrom + (arc.targetY - arc.liftFrom) * t / (moves.crescent.startup + 1));
+    }
     Object.assign(f, crescentPosition(arc, t));
     f.edge = f.attack = f.jump = f.dash = f.bufferShield = 0;
     f.invuln = f.left + 1;
@@ -633,7 +694,6 @@ function actions(g: Game, i: number) {
   }
   // A clean hit buys Karasu one rising dash cancel, even from the floor.
   // Aim once after DI resolves. The dash then travels ballistically.
-  const target = g.p[1 - i];
   if (f.id === karasuId && f.state === "attack" && f.connected && f.dash &&
       g.ruleset.airDashing && target.state === "hit" && target.combo < 3) {
     const direction = f.dash;
@@ -1225,7 +1285,20 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
       emit(g, i, "galeHit", c.x, c.y);
     }
     else {
-      if (move === "crescent") emit(g, i, "masterComboFinish", o.x, o.y, o.combo);
+      if (move === "crescent" && f.crescent) {
+        if (!f.crescent.rung) {
+          emit(g, i, "masterComboFinish", o.x, o.y, o.combo);
+          if (g.ruleset.preset === "challenge-master") {
+            f.crescent.taps = 0;
+            f.sealUntil = g.tick + 38;
+          }
+        } else if (f.crescent.rung === 3) {
+          o.nx = o.vx = 0;
+          o.ny = 1;
+          o.vy = o.power;
+          vanish(g, i, true);
+        }
+      }
       if (firstBlood) emit(g, i, "firstBlood", c.x, c.y);
       emit(g, i, sweet ? "sweet" : "hit", c.x, c.y);
     }
@@ -1320,7 +1393,11 @@ export function step(g: Game, a: number, b: number) {
   capture(g, g.p[1], b);
   if (g.stop) {
     if (!--g.stop)
-      for (const f of g.p) if (f.state === "hit" && !f.t) direction(f);
+      for (const f of g.p) if (f.state === "hit" && !f.t) {
+        if (g.masterTeleport?.route === teleportRoute.spike) {
+          f.platform = -1;
+        } else direction(f);
+      }
     return;
   }
   const before = g.p.map(({x,y,face})=>({x,y,face}));

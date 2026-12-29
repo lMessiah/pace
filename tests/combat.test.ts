@@ -118,7 +118,7 @@ test("Karasu composes the current nine-fighter configuration once without enteri
   const g=create(9,0,true,1), [master,target]=g.p;
   master.x=200;target.x=225;g.phase="fight";
   step(g,K.dash|S,0);
-  assert.equal(master.galeCharges,4);
+  assert.equal(master.galeCharges,5);
   assert.equal(master.move,"gale");
 });
 test("First Blood boosts only the first unshielded hit of a true combo", () => {
@@ -387,7 +387,7 @@ test("air Gale refreshes only the dash, and disabled air-dash rules still reject
   assert.notEqual(grounded.move, "gale");
   assert.equal(grounded.galeCharges, 5);
 });
-test("Kaze can activate Gale indefinitely; Karasu remains on the five-charge rule", () => {
+test("Kaze can activate Gale indefinitely", () => {
   const g = duel(180, 7), kaze = g.p[0];
   g.p[1].x = 430;
   for (let activation = 0; activation < 12; activation++) {
@@ -400,10 +400,6 @@ test("Kaze can activate Gale indefinitely; Karasu remains on the five-charge rul
     until(g, () => kaze.move !== "gale", 0, 0);
   }
   assert.equal(kaze.galeCharges, 5, "the compatibility field remains stable while Kaze's ability is unlimited");
-  const master=create(9,0,true,1), karasu=master.p[0];
-  master.phase="fight"; karasu.x=200; master.p[1].x=430;
-  step(master,K.dash|S,0);
-  assert.equal(karasu.galeCharges,4,"Karasu retains the inherited finite Gale charges");
   const nextRound = create(7, 0, false, 1);
   assert.equal(nextRound.p[0].galeCharges, 5);
   const training = create(7, 0, true, 1);

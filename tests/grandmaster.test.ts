@@ -1,6 +1,7 @@
+import { inputMask } from "../shared/input";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { create, step } from "../shared/sim";
+import { create, step, presetRules } from "../shared/sim";
 import { K } from "../shared/api";
 import { grandmaster } from "../shared/cpu";
 
@@ -47,24 +48,55 @@ test("Grandmaster teleport vanish lasts 30 ticks and reappears deterministically
   }
   assert.ok(vanishTick >= 0, "Karasu should vanish during the test");
   assert.ok(reappearTick - vanishTick >= 29 && reappearTick - vanishTick <= 30, "the reappearance delay is half a second");
-  assert.ok(vanishRoute >= 0 && vanishRoute < 4, "route choice is one of the four authored destinations");
+  assert.ok([0, 2, 3].includes(vanishRoute));
   assert.equal(a.p[1].state, "masterAppear");
   assert.ok(a.p[1].platform >= 0, "Karasu reappears on stage geometry");
   assert.ok(a.platforms.every((p) => p.owner === undefined || p.kind === "gale"), "teleports do not create boss-only platforms");
 });
 
-test("seeded Grandmaster teleports use all four destination types", () => {
-  const routes = new Set<number>();
-  for (let seed = 1; seed <= 48; seed++) {
-    const g = create(0, 9, true, 17, 3, [0, 0], undefined, { ...create(0, 9, true, 17).ruleset, seed });
-    g.phase = "fight"; g.masterTeleportNext = 1;
-    for (let frame = 0; frame < 2; frame++) {
+test("boss and playable teleports share 60/30/10 odds and track the rival at reappearance", () => {
+  const counts = { far: 0, behind: 0, origin: 0 };
+  for (let seed = 1; seed <= 2000; seed++) {
+    let bossRoute: number | undefined;
+    for (const boss of [true, false]) {
+      const g = create(boss ? 0 : 9, boss ? 9 : 0, false, 0, 3, [0,0], undefined,
+        presetRules(boss ? "standard" : "challenge-master", seed));
+      g.phase = "fight";
+      g.masterTeleportNext = 1;
+      const master = g.p[boss ? 1 : 0], rival = g.p[boss ? 0 : 1];
+      master.x = 215;
+      rival.x = 300;
+      step(g, boss ? 0 : K.attack | K.shield, 0);
+      const teleport = g.masterTeleport!;
+      if (boss) bossRoute = teleport.route;
+      else assert.equal(teleport.route, bossRoute);
+      teleport.timer = 1;
+      rival.x = 240;
+      rival.face = seed % 2 ? 1 : -1;
       step(g, 0, 0);
-      const event = g.events.find((item) => item.type === "masterVanish");
-      if (event) routes.add(event.value ?? -1);
+      if (Math.abs(master.x - rival.x) >= 90) counts.far++;
+      else if (master.x === rival.x - rival.face * 58) counts.behind++;
+      else {
+        assert.equal(master.x, 215);
+        counts.origin++;
+      }
     }
   }
-  assert.deepEqual([...routes].sort(), [0, 1, 2, 3]);
+  for (const [actual, expected] of [[counts.far,.6],[counts.behind,.3],[counts.origin,.1]])
+    assert.ok(Math.abs(actual / 4000 - expected) < .035, JSON.stringify(counts));
+});
+
+test("Challenge CPU triggers teleport and avoids a blocked rear landing", () => {
+  const g = create(0,9,false,0,3,[0,0],undefined,presetRules("challenge-master"));
+  g.phase = "fight";
+  g.masterTeleportNext = 0;
+  step(g,0,grandmaster(1)(g,1));
+  assert.ok(g.masterTeleport);
+  g.masterTeleport.route = 2;
+  g.p[0].x = 30;
+  g.p[0].face = 1;
+  for (let t=0;t<30;t++) step(g,0,0);
+  assert.ok(g.p[1].x >= 120);
 });
 
 test("Karasu guards a dash into forward air without spending Gale", () => {
@@ -193,4 +225,87 @@ test("guard commitments are identical against an attack, a feint and an idle opp
   assert.equal(guards(1, "idle")[0], 10);
   assert.ok(!guards(91, "attack").some(t => t < 22));
   assert.deepEqual(guards(1, "feint"), guards(1, "idle"));
+});
+
+for (const taps of [0,1,2,3,5]) test(`Master seal accepts ${taps} taps and caps at three`, () => {
+  const g = create(0,9,false,0,3,[0,0],undefined,presetRules("challenge-master"));
+  g.phase = "fight";
+  const [player,boss] = g.p, ai = grandmaster(1);
+  player.x = 210;
+  boss.x = 230;
+  const delay = taps === 2 ? 20 : 0; // React after the initial arc has ended.
+  let age = -1, seals = 0, away = false;
+  const heights:number[] = [];
+  for (let t=0;t<190;t++) {
+    const input = age < 0 ? ai(g,1) : age >= delay && age < delay + taps*4 && age%4 === 0 ? K.attack : 0;
+    step(g,age < 0 ? 0 : K.right,input);
+    if (age >= 0) age++;
+    if (g.events.some(e=>e.type==="masterComboFinish")) { age=0; seals++; }
+    if (age>=0 && g.events.some(e=>e.type==="sweet" || e.type==="hit")) heights.push(player.y);
+    if (g.masterTeleport && g.stop) assert.equal(player.vx,0);
+    if (g.events.some(e=>e.type==="masterReappear")) away = Math.abs(boss.x-player.x)>80;
+  }
+  assert.equal(seals,1);
+  assert.equal(heights.length,1+Math.min(taps,3),JSON.stringify(heights));
+  assert.ok(heights.every((y,i)=>!i || y<heights[i-1]));
+  assert.equal(away,taps>=3);
+  assert.ok(!boss.crescent && !boss.invuln && !g.masterTeleport);
+});
+
+test("Challenge teleport requires a fresh attack with shield on either side",()=>{
+  for (const i of [0,1]) {
+    const g=create(i?0:9,i?9:0,false,2,3,[0,0],undefined,presetRules("challenge-master"));
+    g.phase="fight";
+    const press=(key:number)=>step(g,i?0:key,i?key:0);
+    for(let n=0;n<400;n++) press(0);
+    assert.equal(g.masterTeleportSequence,0);
+    if(i) press(K.shield);
+    for(let n=0;n<50;n++) press(K.attack|K.shield);
+    assert.equal(g.masterTeleportSequence,1);
+    assert.ok(g.p[i].platform>=0);
+  }
+});
+
+test("remapped teleport works on both sides, grounded and airborne, in either key order", () => {
+  for (const [shield, attack] of [["Comma","Period"], ["KeyJ","KeyL"], ["ShiftLeft","KeyX"], ["ControlLeft","Space"]]) {
+    const bindings = ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyZ",attack,shield];
+    const guard = inputMask(shield, bindings), cut = inputMask(attack, bindings);
+    for (const seat of [0,1]) for (const air of [false,true]) for (const first of [0,guard,cut]) {
+      const g = create(seat ? 0 : 9, seat ? 9 : 0, false, 0, 3, [0,0], undefined, presetRules("challenge-master"));
+      g.phase = "fight";
+      const boss = g.p[seat];
+      const press = (key:number) => step(g, seat ? 0 : key, seat ? key : 0);
+      if (air) for (let t=0;t<8;t++) press(K.jump);
+      press(first);
+      assert.equal(boss.platform < 0, air);
+      assert.equal(g.masterTeleportSequence, 0);
+      press(guard | cut);
+      assert.equal(boss.state, "masterVanish", JSON.stringify({shield,attack,seat,air,first}));
+      for (let t=0;t<45;t++) press(guard | cut);
+      assert.equal(g.masterTeleportSequence, 1);
+      assert.equal(g.masterTeleport, null);
+      assert.ok(Number.isFinite(boss.x + boss.y));
+    }
+  }
+});
+
+test("boss and playable Karasu can use Gale repeatedly without spending charges", () => {
+  for (const boss of [true, false]) {
+    const g = boss ? create(0, 9) : create(9, 0, false, 0, 3, [0,0], undefined, presetRules("challenge-master"));
+    g.phase = "fight";
+    g.masterTeleportNext = 1000;
+    const karasu = g.p[boss ? 1 : 0];
+    const press = (key: number) => step(g, boss ? 0 : key, boss ? key : 0);
+    for (let i = 0; i < 12; i++) {
+      g.p[0].x = 100;
+      g.p[1].x = 380;
+      if (i === 10) karasu.galeCharges = 0; // Older match snapshot
+      const before = karasu.galeCharges;
+      press(K.dash | K.shield);
+      assert.equal(karasu.move, "gale");
+      assert.equal(karasu.galeCharges, before);
+      assert.ok(!g.events.some(e => e.type === "galeSpend"));
+      for (let t = 0; t < 35; t++) press(0);
+    }
+  }
 });

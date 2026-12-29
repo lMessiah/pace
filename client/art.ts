@@ -35,19 +35,6 @@ export function captureEffects(g: Game, displayTick = g.tick) {
   lastTick = g.tick;
   for (const e of g.events) effects.push({ ...e, tick: displayTick });
 }
-const gustRows = ["00111000", "01111100", "11000110", "01111100", "00110111", "00011110", "00001100"];
-function gust(c: C, x: number, y: number, filled: boolean) {
-  if (filled) for (let py = 0; py < gustRows.length; py++) for (let px = 0; px < 8; px++)
-    if (gustRows[py][px] === "1") box(c, "#06251b", x + px + 1, y + py + 1, 1, 1);
-  for (let py = 0; py < gustRows.length; py++) for (let px = 0; px < 8; px++) {
-    if (gustRows[py][px] !== "1") continue;
-    const edge = [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => gustRows[py+dy]?.[px+dx] !== "1");
-    if (filled) {
-      box(c, edge ? "#147447" : py < 3 ? "#25cc78" : "#13a961", x + px, y + py, 1, 1);
-      if ((py === 1 && px > 1 && px < 6) || (py === 4 && px === 5)) box(c, "#bbffdc", x + px, y + py, 1, 1);
-    } else if (edge) box(c, "#244938", x + px, y + py, 1, 1);
-  }
-}
 // Track the midpoint slowly, using the nearer edge as a hard safety bound.
 // Platform jumps stay inside a dead zone so small hops don't pump the zoom.
 export function camera(g: Game, time: number, fixed = false): Camera {
@@ -118,25 +105,6 @@ function hud(c: C, g: Game, names: string[]) {
     }
     for (let j = 0; j < 2; j++)
       disc(c, g.wins[i] > j ? gold : "#694556", 205 - j * 11, 247, 4);
-    if (f.id === 7 || f.id === 9) {
-      const recent = [...effects].reverse().find((e) => e.i === i && e.type === "galeSpend" && g.tick - e.tick >= 0 && g.tick - e.tick < 8);
-      for (let j = 0; j < rules.galeForce.charges; j++) {
-        const x = 13 + j * 11, y = 264;
-        if (recent && recent.value === j) {
-          const age = g.tick - recent.tick;
-          for (let n = 0; n < 6; n++) {
-            const a = n * 2.4, radius = 2 + age * 0.9 + n % 2;
-            box(c, n % 2 ? "#baffd7" : "#27db82", x + 3.5 + cos(a) * radius, y + 3 + sin(a) * radius, 2, 2);
-          }
-        } else gust(c, x, y, f.id === 7 || j < f.galeCharges);
-      }
-      if (f.id === 7) {
-        for (const [x0, y0, x1, y1] of [[69,266,72,263],[72,263,75,266],[75,266,72,269],[72,269,69,266],[74,266,77,263],[77,263,80,266],[80,266,77,269],[77,269,74,266]] as const)
-          line(c, "#0b382d", x0, y0, x1, y1, 2);
-        for (const [x0, y0, x1, y1] of [[69,266,72,263],[72,263,75,266],[75,266,72,269],[72,269,69,266],[74,266,77,263],[77,263,80,266],[80,266,77,269],[77,269,74,266]] as const)
-          line(c, "#a4ffd0", x0, y0, x1, y1, 1);
-      }
-    }
     c.restore();
     text(
       c,
