@@ -13,7 +13,7 @@ import {
 import { terrain, surface, type Camera } from "./scenery";
 import { drawFighter, geometry, schoolEmblem } from "./fighters";
 import { crescentPosition } from "../shared/geometry";
-import { rules } from "../shared/sim";
+import { rules, isKarasu } from "../shared/sim";
 import type { Game } from "../shared/api";
 import { stageWidth } from "../shared/stage";
 export { thumbnail } from "./scenery";
@@ -152,10 +152,11 @@ function sparks(c: C, g: Game, reduced: boolean) {
     const lifetime = e.type === "masterComboFinish" ? 38 : 20;
     if (n < 0 || n > lifetime) continue;
     const { x, y, type } = e;
+    const blackGale = isKarasu(g.p[e.i]?.id);
     if (type === "galePlant" && n < 7 && !reduced) {
       for (let k = 0; k < 5; k++) {
         const dx = (k - 2) * (4 + n * 0.6);
-        box(c, k % 2 ? "#56dfa0" : "#baffd7", x + dx, y - 2 - (k % 2) * n * 0.4, 3, 2);
+        box(c, blackGale ? "#000000" : k % 2 ? "#56dfa0" : "#baffd7", x + dx, y - 2 - (k % 2) * n * 0.4, 3, 2);
       }
     } else if (type === "masterVanish" || type === "masterReappear") {
       if (reduced) continue;
@@ -250,10 +251,10 @@ function sparks(c: C, g: Game, reduced: boolean) {
             const y1 = baseY + sin(a) * radius * 0.42;
             const x2 = x + cos(b) * (radius + 1);
             const y2 = baseY + sin(b) * (radius + 1) * 0.42 - 2;
-            line(c, "#076b43aa", x1, y1, x2, y2, 4);
-            line(c, "#26c978cc", x1, y1, x2, y2, 2);
+            line(c, blackGale ? "#000000dd" : "#076b43aa", x1, y1, x2, y2, 4);
+            line(c, blackGale ? "#22222acc" : "#26c978cc", x1, y1, x2, y2, 2);
             if ((segment + band + n) % 3 === 0)
-              box(c, "#c5ffe1", x2, y2, 2, 2);
+              box(c, blackGale ? "#aaaab4" : "#c5ffe1", x2, y2, 2, 2);
           }
         }
       }
@@ -269,7 +270,7 @@ function sparks(c: C, g: Game, reduced: boolean) {
           length = R + (11 - n) * (sweet ? 1.8 : 1);
         line(
           c,
-          k % 2 ? light : type === "block" || type === "galeBlock" || type === "armor" ? aqua : crimson ? "#ed5c69" : gale ? "#75d9cf" : gold,
+          gale && blackGale ? "#000000" : k % 2 ? light : type === "block" || type === "galeBlock" || type === "armor" ? aqua : crimson ? "#ed5c69" : gale ? "#75d9cf" : gold,
           x + cos(a) * R,
           y + sin(a) * R,
           x + cos(a) * length,
@@ -346,7 +347,7 @@ export function scene(
   w.clearRect(0, 0, world, layerHeight);
   w.save();
   w.translate(0, yOffset);
-  surface(w, g.stage, g.platforms, time, !!g.zenNight);
+  surface(w, g.stage, g.platforms, time, !!g.zenNight, g.p);
   masterAura(w, g, reduced);
   for (const f of g.p) {
     if (!f.crescent || reduced) continue;

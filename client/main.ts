@@ -257,7 +257,7 @@ function home() {
   bar.innerHTML = "";
   history.replaceState(null, "", "/");
   ui.innerHTML =
-    "<nav>" +
+    '<span class="homeVersion">version 1.2.0</span><nav>' +
     ["Play Online", "Play CPU", "Training", "Tutorial", "Dojo"]
       .map((s, i) =>
         btn(["online", "cpu", "training", "tutorial", "dojo"][i], icon(i % icons.length) + s, i ? "" : "primary"),
@@ -474,10 +474,10 @@ const schoolOrder = [
 function exactEffect(kind: string, amount: number, strength: boolean) {
   const sign = strength ? "+" : "−", pct = Math.round(amount * 100);
   const text: Record<string, (n: number) => string> = {
-    bladeTip: (n) => `${n}% tip damage and launch`, bladeHilt: (n) => `${n}% hilt damage and launch`,
+    bladeTip: (n) => `${n}% sword tip damage and knockback`, bladeHilt: (n) => `${n}% sword hilt damage and knockback`,
     shieldstunInflicted: (n) => `${n}% shieldstun inflicted`, groundDash: (n) => `${n}% ground dash speed`,
     extraAirJump: () => "one extra aerial jump", noAirShield: () => "cannot shield in the air",
-    airDrift: (n) => `${n}% horizontal air drift`, groundAcceleration: (n) => `${n}% ground acceleration`,
+    airDrift: (n) => `${n}% horizontal air drift`, airAcceleration: (n) => `${n}% horizontal aerial acceleration`, groundAcceleration: (n) => `${n}% horizontal ground acceleration`,
     directionalInfluence: (n) => `${n}% DI authority`, outgoingKnockback: (n) => `${n}% outgoing knockback`,
     shieldstunReceived: (n) => `${n}% ${strength ? "less" : "more"} shieldstun received`, jumpHeight: (n) => `${n}% jump height`,
     shieldDurability: (n) => `${n}% shield durability`,
@@ -511,7 +511,7 @@ function schoolsGuide() {
     }).join("")}</section>`;
   }).join("");
   const master=fighterStats(karasuId);
-  popup("Schools & Fighters", `<p class="schoolBaseline">All nine share HP, sword, frame data, hurtboxes, and baseline movement. Each also carries one school passive, one strength, and one weakness.</p><div class="schoolGrid">${columns}</div><div class="bladeDiagram"><b>Blade contact</b><span>HILT · 0–35%</span><i></i><span>35–75% · MIDDLE</span><i></i><span>75–100% · TIP</span><small>Rei and Ren scale smoothly along the sword; the center of the blade stays neutral.</small></div><details class="schoolFrame"><summary>Exact passives and frame data</summary><p>${schoolPassives.blade.name}: +10% damage to the first unshielded hit of each combo; no extra launch or hitstun.</p><p>${schoolPassives.wind.detail}</p><p>${schoolPassives.mountain.detail}</p><p>Kaze · Gale Force: startup ${rules.galeForce.startup}; active and armored ${rules.galeForce.activeFirst}–${rules.galeForce.activeLast}; ${rules.galeForce.damage} damage; ${rules.galeForce.hitstun} hitstun; ${rules.galeForce.whiffRecovery}f whiff recovery. On hit it refreshes his aerial dash. Fragile Guard is −20% maximum shield and +30% shieldstun received. On shield, defender and attacker shieldstun modifiers multiply.</p><hr><p><b>Karasu Tengu · Dojo Grandmaster.</b> Uniform ×${bladeMultiplier(karasuId,1).toFixed(2)} blade strength, First Blood, Tailwind, Immovable, ${master.jumps+1} total jumps, Gale Force, ${Math.round(master.airDrift*100)}% air drift, ${Math.round(master.di*100)}% DI input weight, ${master.shieldMax} shield and ${Math.round((1-master.shieldstunReceived)*100)}% less shieldstun received. He inflicts 20% more shieldstun.</p>${karasuControls()}</details><div class="row">${btn("practiceSelected", "Train with " + (selected === karasuId ? "Karasu" : roster[selected].name), "primary")}</div>`, "Settings");
+  popup("Schools & Fighters", `<p class="schoolBaseline">All nine share HP, sword, frame data, hurtboxes, and baseline movement. Each also carries one school passive, one strength, and one weakness.</p><div class="schoolGrid">${columns}</div><div class="bladeDiagram"><b>Blade contact</b><span>HILT · 0–35%</span><i></i><span>35–75% · MIDDLE</span><i></i><span>75–100% · TIP</span></div><details class="schoolFrame"><summary>Exact passives and frame data</summary><p>${schoolPassives.blade.name}: +10% damage to the first unshielded hit of each combo; no extra launch or hitstun.</p><p>${schoolPassives.wind.detail}</p><p>${schoolPassives.mountain.detail}</p><p>Kaze · Gale Force: startup ${rules.galeForce.startup}; active and armored ${rules.galeForce.activeFirst}–${rules.galeForce.activeLast}; ${rules.galeForce.damage} damage; ${rules.galeForce.hitstun} hitstun; ${rules.galeForce.whiffRecovery}f whiff recovery. On hit it refreshes his aerial dash. Fragile Guard is −20% maximum shield and +30% shieldstun received. On shield, defender and attacker shieldstun modifiers multiply.</p><hr><p><b>Karasu Tengu · Dojo Grandmaster.</b> Uniform ×${bladeMultiplier(karasuId,1).toFixed(2)} blade strength, First Blood, Tailwind, Immovable, ${master.jumps+1} total jumps, Gale Force, ${Math.round(master.airDrift*100)}% air drift, ${Math.round(master.di*100)}% DI input weight, ${master.shieldMax} shield and ${Math.round((1-master.shieldstunReceived)*100)}% less shieldstun received. He inflicts 20% more shieldstun.</p>${karasuControls()}</details><div class="row">${btn("practiceSelected", "Train with " + (selected === karasuId ? "Karasu" : roster[selected].name), "primary")}</div>`, "Settings");
   modal.querySelectorAll<HTMLCanvasElement>("canvas[data-school]").forEach((el) => {
     const id = el.dataset.school as keyof typeof schools;
     schoolEmblem(el.getContext("2d")!, id, schools[id].accent);
@@ -1218,11 +1218,15 @@ function draw(t: number) {
           : `P${net.i + 1} · ${net.relaying ? "Relay · " : ""}${net.ping} ms · ${net.ping > 150 ? "Poor" : net.ping > 85 ? "Fair" : "Good"}${net.rollbackFrames ? ` · RB ${net.rollbackFrames}f` : ""}`)
       : "";
     const comboReadout = !g.training && pref.comboCounter ? comboText(g) : "";
+    const player = g.p[0];
+    const bladeReadout = mode === "training" && (player.id === 0 || player.id === 2) && player.stats.sword
+      ? ` · Blade ×${bladeMultiplier(player.id, player.zone).toFixed(2)}`
+      : "";
     const info =
       mode === "tutorial" && tutorialRun
         ? tutorialStatus(tutorialRun)
         : g.training
-          ? `${paused ? "Paused · " : ""}${damage} dmg · ${combo} hits · ${adv >= 0 ? "+" : ""}${adv}f`
+          ? `${paused ? "Paused · " : ""}${damage} dmg · ${combo} hits · ${adv >= 0 ? "+" : ""}${adv}f${bladeReadout}`
           : [connection, comboReadout].filter(Boolean).join(" · ");
     const infoElement = document.getElementById("info");
     if (infoElement) {

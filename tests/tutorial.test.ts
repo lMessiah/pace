@@ -64,13 +64,19 @@ test("Kaze mastery lesson verifies ordinary dash and Gale hit without promising 
 });
 
 test("Rei and Ren blade-route drills require true two-hit chains at the requested contact region",()=>{
-  for(const [id,zone] of [["tipper-chain",.8],["hilt-chain",.2]] as const){
-    const lesson=tutorialLessons.find(item=>item.id===id)!;
-    const game=create(lesson.fighter??0,1,true,lesson.stage),run=prepareTutorial(game,lesson);
-    game.p[0].move="forward";game.p[0].zone=zone;game.p[0].stats.sword=1;game.p[1].combo=1;game.events=[{i:0,type:"hit",x:0,y:0}];updateTutorial(game,0,run);
-    assert.equal(run.completed,false);
-    game.p[0].stats.sword=2;game.p[1].combo=2;game.events=[{i:0,type:"hit",x:0,y:0}];updateTutorial(game,0,run);
-    assert.equal(run.completed,true,id);
+  for (const id of ["tipper-chain", "hilt-chain"]) {
+    const lesson = tutorialLessons.find(item => item.id === id)!;
+    const game = create(lesson.fighter!, 1, true, lesson.stage);
+    const run = prepareTutorial(game, lesson);
+    for (let t = 0; t < 30 && !run.completed; t++) {
+      const input = t === 0 || t === 9 ? K.attack : 0;
+      step(game, input, 0);
+      updateTutorial(game, input, run);
+      if (game.p[1].combo < 2) assert.equal(run.completed, false);
+    }
+    assert.equal(game.p[1].combo, 2, id);
+    assert.equal(run.requiredBladeHits, 2, id);
+    assert.equal(run.completed, true, id);
   }
 });
 

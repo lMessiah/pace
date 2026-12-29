@@ -335,3 +335,26 @@ test("airborne combo hitstun does not become a dash after rollback", () => {
   assert.equal(server.game.p[0].invuln, 0);
   assert.deepEqual(wireCopy(predicted.game), wireCopy(server.game));
 });
+
+test("late steering replays Rei's air and Ren's ground reversals identically", () => {
+  const match = () => {
+    const g = create(0, 2, true, 1);
+    g.p[0].platform = -1;
+    g.p[0].y -= 60;
+    return new Timeline(g, 3);
+  };
+  const predicted = match(), reference = match();
+  for (const timeline of [reference, predicted]) {
+    for (const seat of [0, 1] as const) {
+      assert.ok(timeline.enqueue(seat, {seq: 1, frame: 1, mask: K.right}));
+      assert.ok(timeline.enqueue(seat, {seq: 2, frame: 4, mask: K.left}));
+    }
+    while (timeline.game.tick < 7) timeline.advance();
+    if (timeline === reference) {
+      assert.ok(reference.game.p.every(f => f.vx < 0));
+      for (let i = 0; i < 7; i++) predicted.advance();
+    }
+  }
+  assert.equal(predicted.rollbackCount, 4);
+  assert.deepEqual(predicted.game, reference.game);
+});

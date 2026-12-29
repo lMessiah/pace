@@ -10,8 +10,8 @@ export type DojoChallenge = {
   maxFrames?: number;
 };
 export const dojoChallenges: DojoChallenge[] = [
-  {id:"needle",name:"The Needle",category:"Precision",kind:"fixed",objective:"Land 10 consecutive sword tip hits as Rei. Any other blade contact resets the count.",tip:"Touch with the outer quarter. Rei’s tip bonus peaks at the last pixel of the blade.",target:10,fighter:0,metric:"tip"},
-  {id:"hammer",name:"The Hammer",category:"Precision",kind:"fixed",objective:"Land 10 consecutive hilt hits as Ren.",tip:"Close the gap until the first third of Ren’s blade makes contact.",target:10,fighter:2,metric:"hilt"},
+  {id:"needle",name:"The Needle",category:"Precision",kind:"fixed",objective:"Land 10 consecutive sword tip hits as Rei. Any other blade contact resets the count.",tip:"Steer early in the air and touch with the outer quarter. Rei’s tip bonus peaks at the last pixel of the blade.",target:10,fighter:0,metric:"tip"},
+  {id:"hammer",name:"The Hammer",category:"Precision",kind:"fixed",objective:"Land 10 consecutive hilt hits as Ren.",tip:"Dash to close the gap at full speed. Aim for the inner 35% of Ren’s blade.",target:10,fighter:2,metric:"hilt"},
   {id:"middle",name:"The Middle Way",category:"Precision",kind:"fixed",objective:"Land eight consecutive hits in the middle third of the blade.",tip:"Aim for 35–75% along the blade. Keep the opponent off the hilt and tip.",target:8,metric:"middle"},
   {id:"distance",name:"Perfect Distance",category:"Precision",kind:"duel",objective:"Win as Rei or Ren and land at least 60% of your hits in that fighter’s strong blade region.",tip:"Use the tip with Rei and the hilt with Ren. Count your contacts, not just your damage.",target:60,metric:"duel"},
   {id:"leaf",name:"Falling Leaf",category:"Movement",kind:"fixed",objective:"Complete one jump, fastfall, and platform drop in sequence.",tip:"Fastfall needs a fresh Down press after the apex. Drop through only from a raised platform.",target:3,metric:"movement"},

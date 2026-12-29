@@ -6,8 +6,8 @@ Roster order in saved accounts remains ID-based, while fighter select is arrange
 
 | Blade | Wind | Mountain |
 |---|---|---|
-| **Rei — The Tip** · tip +20%, hilt −20% | **Tsubame — The Swallow** · one extra aerial jump, no air shield | **Daigo — The Anchor** · DI authority +25%, outgoing knockback −10% |
-| **Ren — The Hilt** · hilt +20%, tip −20% | **Kaze — The Gale** · Gale Force, shield durability −20% | **Iwa — The Boulder** · 40% less shieldstun received, jump height −15% |
+| **Rei — The Tip** · tip +20%, air acceleration −20% | **Tsubame — The Swallow** · one extra aerial jump, no air shield | **Daigo — The Anchor** · DI authority +25%, outgoing knockback −10% |
+| **Ren — The Hilt** · hilt +20%, ground acceleration −20% | **Kaze — The Gale** · Gale Force, shield durability −20% | **Iwa — The Boulder** · 40% less shieldstun received, jump height −15% |
 | **Kaede — The Assault** · shieldstun inflicted +20%, max ground dash speed −15% | **Nami — The Current** · horizontal air drift +20%, shieldstun received +20% while blocking | **Aki — The Sentinel** · shield durability +30%, shieldstun inflicted −15% |
 
 ## School passives
@@ -24,7 +24,7 @@ Ordinary ground and air dashes remain free. Press Shield as a dash starts or in 
 
 The shoulder collision uses a swept capsule from the previous to current shoulder pose. The same compact shoulder endpoints are used by the training geometry overlay. Armor consumption, hit/cancel state and recovery live on `Fighter`, so rollback snapshots restore the exact Gale state. The tutorial verifies a free dash and a real Gale hit; it describes conversions as attempts because DI and spacing change whether they connect.
 
-The Blade school icon is a custom sword, Wind is a swallow silhouette, Mountain is an angular stone. Contact regions are measured from hilt to tip: 0–35% inner, 35–75% middle, 75–100% tip. Rei and Ren interpolate across the complete blade, with neutral power at its center. All nine have four costume palettes; costumes never change hurtboxes or stats.
+The Blade school icon is a custom sword, Wind is a swallow silhouette, Mountain is an angular stone. Contact regions are measured from hilt to tip: 0–35% inner, 35–75% middle, 75–100% tip. These drill boundaries are independent of power. The opposite half stays at 100%, and power rises linearly from center to 120% at the favored end. All nine have four costume palettes; costumes never change hurtboxes or stats.
 
 Settings > Schools & Fighters renders all fighter strength and weakness values from the same configuration. It includes the contact diagram and a direct training entry. The match select uses the same descriptions and shows when an active ruleset disables an effect.
 

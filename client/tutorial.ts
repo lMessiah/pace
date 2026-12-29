@@ -246,8 +246,8 @@ export const tutorialLessons: TutorialLesson[] = [
   {
     id: "tipper-chain", section: "combos", title: "Tip spacing into a second slash", subtitle: "Blade route",
     objective: "As Rei, land two true hits after positioning the first slash near the tip.",
-    steps: ["Set Rei’s blade just outside the center third.", "Tap Attack for the first hit.", "Press Attack again before the dummy can act."],
-    stage: 1, start: { x: 200, platform: 0, face: 1 }, dummy: { x: 228 }, fighter: 0, rule: "twoHit",
+    steps: ["Line up the tip of the blade.", "Tap Attack for the first hit.", "Press Attack again before the dummy can act."],
+    stage: 1, start: { x: 200, platform: 0, face: 1 }, dummy: { x: 232 }, fighter: 0, rule: "twoHit",
   },
   {
     id: "hilt-chain", section: "combos", title: "Hilt contact into a second slash", subtitle: "Blade route",
@@ -297,7 +297,7 @@ export const tutorialLessons: TutorialLesson[] = [
     title: "Place the sword tip",
     subtitle: "Blade placement",
     objective: "Land a forward slash with contact near the outer quarter of the blade.",
-    steps: ["The dummy begins just inside your forward slash's reach.", "Tap Forward + Attack without walking into it.", "Aim for the final quarter of the sword: that is Rei's strongest region."],
+    steps: ["The dummy begins just inside your forward slash's reach.", "Tap Forward + Attack without walking into it.", "Aim for the outer 25% of the blade."],
     stage: 1,
     start: { x: 200, platform: 0, face: 1 },
     dummy: { x: 236 },
@@ -309,7 +309,7 @@ export const tutorialLessons: TutorialLesson[] = [
     title: "Fight close to the hilt",
     subtitle: "Blade placement",
     objective: "Land a forward slash with contact in the inner third of the blade.",
-    steps: ["The dummy starts close, where the blade's inner section can connect.", "Tap Forward + Attack and watch the contact indicator.", "Ren is strongest here; Rei gives up damage when opponents crowd in."],
+    steps: ["Start close.", "Tap Forward + Attack and watch the contact indicator.", "Aim for the inner 35% of the blade."],
     stage: 1,
     start: { x: 205, platform: 0, face: 1 },
     dummy: { x: 217 },

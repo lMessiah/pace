@@ -1,3 +1,4 @@
+import { isKarasu } from "../shared/sim";
 import { box, line, disc, ink, gold, light, type C } from "./pixel";
 import { platforms } from "../shared/stage";
 import { boatStage, stageWidth, zenCourtyardStage, zenGardenStage } from "../shared/stage";
@@ -749,16 +750,18 @@ export function surface(
   layout: Game["platforms"],
   time: number,
   night = false,
+  fighters?: Game["p"],
 ) {
   const drawGalePlatforms = () => {
     for (const platform of layout) {
       if (platform.owner === undefined) continue;
       const { x, y, w } = platform;
-      box(c, "#063d32", x - 2, y + 1, w + 4, 6);
-      box(c, "#096846", x - 1, y - 1, w + 2, 4);
-      box(c, "#28bf78", x, y - 2, w, 2);
-      box(c, "#a4ffd0", x + 3, y - 2, w - 6, 1);
-      for (let k = 5; k < w - 3; k += 10) box(c, "#0b8d5b", x + k, y + 2, 3, 3);
+      const black = fighters && isKarasu(fighters[platform.owner].id);
+      box(c, black ? "#000000" : "#063d32", x - 2, y + 1, w + 4, 6);
+      box(c, black ? "#101014" : "#096846", x - 1, y - 1, w + 2, 4);
+      box(c, black ? "#24242a" : "#28bf78", x, y - 2, w, 2);
+      box(c, black ? "#aaaab4" : "#a4ffd0", x + 3, y - 2, w - 6, 1);
+      for (let k = 5; k < w - 3; k += 10) box(c, black ? "#33333c" : "#0b8d5b", x + k, y + 2, 3, 3);
     }
   };
   if (id === zenGardenStage || id === zenCourtyardStage) {

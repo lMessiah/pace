@@ -8,7 +8,9 @@ Every fighter uses the same controls and twelve move families: neutral, second a
 
 The renderer and simulation use the same sword pose. Collision sweeps the blade between consecutive frames against body hurt circles. Contact position is measured from hilt (0) to tip (1), and the earliest real contact selects the blade region. Training's geometry overlay shows hurt circles, current and previous blade poses, sweep, contact region, shield and launch direction.
 
-Rei and Ren use a smooth contact multiplier: Rei moves from 0.8 at the hilt to 1.2 at the tip; Ren is reversed. Damage and launch are each scaled once by that same value. Everyone else is 1.0 along the blade.
+Rei and Ren deal baseline damage and launch on the opposite half of the sword. From the midpoint, both scale linearly to 1.20× at Rei’s tip or Ren’s hilt. First Blood multiplies opening damage before rounding (up to 1.32×), leaving launch unchanged. Training displays the blade multiplier separately. Karasu gets 1.20× everywhere once. Other fighters have uniform 1.00× blades.
+
+Rei starts and reverses air drift at 80% acceleration. Ren starts and reverses ground movement at 80%. Both keep normal top speeds, dash velocities and jump physics. The CPU aims for closer steering distances as Ren.
 
 ## The three schools
 
@@ -16,8 +18,8 @@ All nine share baseline HP, hitboxes, frame data, acceleration, physics, sword, 
 
 | School | Fighter | Shared passive | Strength | Weakness |
 |---|---|---|---|---|
-| Blade | Rei · The Tip | First Blood: +10% opening-hit damage | +20% sword tip damage and launch | −20% sword hilt damage and launch |
-| Blade | Ren · The Hilt | First Blood: +10% opening-hit damage | +20% sword hilt damage and launch | −20% sword tip damage and launch |
+| Blade | Rei · The Tip | First Blood: +10% opening-hit damage | +20% sword tip damage and launch | −20% horizontal air acceleration |
+| Blade | Ren · The Hilt | First Blood: +10% opening-hit damage | +20% sword hilt damage and launch | −20% horizontal ground acceleration |
 | Blade | Kaede · The Assault | First Blood: +10% opening-hit damage | +20% shieldstun inflicted | −15% maximum ground dash speed |
 | Wind | Tsubame · The Swallow | Tailwind: +6% movement and responsiveness | One additional aerial jump | Cannot shield in the air; tech input remains usable |
 | Wind | Kaze · The Gale | Tailwind: +6% movement and responsiveness | Gale Force: armored dash that launches opponents | −20% shield durability; +30% shieldstun received |

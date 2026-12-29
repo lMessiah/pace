@@ -15,7 +15,7 @@ export {
 export type SchoolId = "blade" | "wind" | "mountain";
 export type FighterEffectKind =
   | "bladeTip" | "bladeHilt" | "shieldstunInflicted" | "groundDash"
-  | "extraAirJump" | "noAirShield" | "airDrift" | "groundAcceleration"
+  | "extraAirJump" | "noAirShield" | "airDrift" | "airAcceleration" | "groundAcceleration"
   | "directionalInfluence" | "outgoingKnockback" | "shieldstunReceived"
   | "jumpHeight" | "shieldDurability" | "galeForce" | "fragileGuard";
 export type FighterEffect = { kind: FighterEffectKind; amount: number };
@@ -48,9 +48,9 @@ export const kazeGaleForce = {
 // Persistent fighter IDs 0–6 intentionally retain their old identity for
 // account history and online room snapshots. New fighters append at 7 and 8.
 export const fighterConfig: FighterDefinition[] = [
-  { name: "Rei", title: "The Tip", school: "blade", strength: { kind: "bladeTip", amount: 0.2 }, weakness: { kind: "bladeHilt", amount: 0.2 } },
+  { name: "Rei", title: "The Tip", school: "blade", strength: { kind: "bladeTip", amount: 0.2 }, weakness: { kind: "airAcceleration", amount: 0.2 } },
   { name: "Aki", title: "The Sentinel", school: "mountain", strength: { kind: "shieldDurability", amount: 0.3 }, weakness: { kind: "shieldstunInflicted", amount: 0.15 } },
-  { name: "Ren", title: "The Hilt", school: "blade", strength: { kind: "bladeHilt", amount: 0.2 }, weakness: { kind: "bladeTip", amount: 0.2 } },
+  { name: "Ren", title: "The Hilt", school: "blade", strength: { kind: "bladeHilt", amount: 0.2 }, weakness: { kind: "groundAcceleration", amount: 0.2 } },
   { name: "Kaede", title: "The Assault", school: "blade", strength: { kind: "shieldstunInflicted", amount: 0.2 }, weakness: { kind: "groundDash", amount: 0.15 } },
   { name: "Nami", title: "The Current", school: "wind", strength: { kind: "airDrift", amount: 0.2 }, weakness: { kind: "shieldstunReceived", amount: 0.2 } },
   { name: "Tsubame", title: "The Swallow", school: "wind", strength: { kind: "extraAirJump", amount: 1 }, weakness: { kind: "noAirShield", amount: 1 } },
@@ -78,7 +78,7 @@ export const roster = fighterConfig.map((fighter, id) => ({
   ...fighter,
   id,
   passive: schoolPassives[fighter.school],
-  blade: fighter.strength.kind === "bladeTip" || fighter.weakness.kind === "bladeTip" ? "Tip" : fighter.strength.kind === "bladeHilt" || fighter.weakness.kind === "bladeHilt" ? "Hilt" : "Even",
+  blade: fighter.strength.kind === "bladeTip" ? "Tip" : fighter.strength.kind === "bladeHilt" ? "Hilt" : "Even",
   gimmick: fighter.title.replace("The ", ""),
   ground: schoolPassives[fighter.school].id === "tailwind" ? schoolPassives.wind.groundSpeed : 1,
   groundDash: effectFactor(id, "groundDash") * (schoolPassives[fighter.school].id === "tailwind" ? schoolPassives.wind.groundDash : 1),
@@ -89,7 +89,7 @@ export const roster = fighterConfig.map((fighter, id) => ({
   jumps: 1 + (fighter.strength.kind === "extraAirJump" ? fighter.strength.amount : 0),
   airShield: fighter.weakness.kind !== "noAirShield",
   airDrift: effectFactor(id, "airDrift") * (schoolPassives[fighter.school].id === "tailwind" ? schoolPassives.wind.airSpeed : 1),
-  airAcceleration: schoolPassives[fighter.school].id === "tailwind" ? schoolPassives.wind.acceleration : 1,
+  airAcceleration: effectFactor(id, "airAcceleration") * (schoolPassives[fighter.school].id === "tailwind" ? schoolPassives.wind.acceleration : 1),
   di: 0.35 * effectFactor(id, "directionalInfluence"),
   outgoingKnockback: effectFactor(id, "outgoingKnockback"),
   shieldstunInflicted: effectFactor(id, "shieldstunInflicted"),
@@ -218,8 +218,8 @@ const galeActive = (f: Fighter) => hasGaleForce(f.id) && f.state === "dash" && f
 const galeArmorActive = (f: Fighter) => hasGaleForce(f.id) && f.state === "dash" && f.move === "gale" && f.t >= R.galeForce.armorFirst - 1 && f.t < R.galeForce.armorLast && !f.galeArmorSpent;
 export function bladeMultiplier(id: number, contact: number) {
   const u = Math.max(0, Math.min(1, contact));
-  if (id === 0) return 0.8 + 0.4 * u;
-  if (id === 2) return 1.2 - 0.4 * u;
+  if (id === 0) return Math.max(1, 0.8 + 0.4 * u);
+  if (id === 2) return Math.max(1, 1.2 - 0.4 * u);
   if (id === karasuId) return 1.2;
   return 1;
 }
@@ -882,7 +882,9 @@ function actions(g: Game, i: number) {
         f.vx = toward(
           f.vx,
           dir * speed * (f.broken ? S.slow : 1),
-          dir*f.vx<0?R.reversal * fighterStats(f.id).turnaround:R.acceleration * fighterStats(f.id).groundAcceleration,
+          dir * f.vx < 0
+            ? R.reversal * fighterStats(f.id).turnaround * effectFactor(f.id, "groundAcceleration")
+            : R.acceleration * (dir ? fighterStats(f.id).groundAcceleration : fighterStats(f.id).turnaround),
         );
       }
     } else {
@@ -950,7 +952,11 @@ function actions(g: Game, i: number) {
       emit(g, i, "fast");
     }
     if (f.state !== "dash") {
-      const rate = (dir*f.vx<0?R.airBraking:R.air) * fighterStats(f.id).airAcceleration * (dir*f.vx<0?fighterStats(f.id).turnaround:1) * (f.state === "attack" ? R.attackDrift : 1);
+      const stats = fighterStats(f.id);
+      const reversing = dir * f.vx < 0;
+      const rate = (reversing ? R.airBraking : R.air) *
+        (dir ? stats.airAcceleration : stats.turnaround) *
+        (reversing ? stats.turnaround : 1) * (f.state === "attack" ? R.attackDrift : 1);
       const maxAirSpeed = R.airSpeed * fighterStats(f.id).airDrift;
       if (dir || Math.abs(f.vx) > maxAirSpeed)
         f.vx = toward(

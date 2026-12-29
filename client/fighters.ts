@@ -7,7 +7,7 @@ import {
   bladeRadius,
   galeShoulder,
 } from "../shared/geometry";
-import { rules, hasGaleForce } from "../shared/sim";
+import { rules, hasGaleForce, isKarasu } from "../shared/sim";
 import type { Fighter, Blade } from "../shared/api";
 const { sin, cos, round: r, min, max, abs } = Math;
 const dyes = [
@@ -111,8 +111,8 @@ function dye(id: number, costume: number) {
   return [...(costumeDyes[costume] || costumeDyes[0] || []), ...p.slice(4)];
 }
 // Scanline sprite map. Hair, trim and cloth inks are shared with the costume.
-function head(c: C, id: number, p: string[], solidGreen = false) {
-  const fill = (color: string) => solidGreen ? "#39df91" : color;
+function head(c: C, id: number, p: string[], solidColor?: string) {
+  const fill = (color: string) => solidColor ?? color;
   const palette: Record<string, string> = {
     "#": ink,
     h: fill(p[4]),
@@ -248,8 +248,8 @@ function trail(c: C, b: Blade, prev: Blade, color: string) {
     line(c, fade, ax, ay, X, Y, 2);
   }
 }
-function galeWind(c: C, frame: number) {
-  const colors = ["#126b47", "#24ca7b", "#b3ffcf"];
+function galeWind(c: C, frame: number, black: boolean) {
+  const colors = black ? ["#000000", "#17171d", "#9999a4"] : ["#126b47", "#24ca7b", "#b3ffcf"];
   for (let band = 0; band < 3; band++) {
     const phase = frame * 0.34 + band * 2.05;
     const rx = 10 + band * 2;
@@ -265,15 +265,17 @@ function galeWind(c: C, frame: number) {
   }
   for (let n = 0; n < 4; n++) {
     const a = frame * 0.7 + n * 1.75;
-    box(c, n % 2 ? "#baffd7" : "#39df91", 6 + Math.cos(a) * 14, -17 + Math.sin(a) * 9, 2, 2);
+    box(c, black ? (n % 2 ? colors[2] : colors[0]) : n % 2 ? "#baffd7" : "#39df91", 6 + Math.cos(a) * 14, -17 + Math.sin(a) * 9, 2, 2);
   }
 }
 export function drawFighter(c: C, f: Fighter, time: number, costume: number, entranceFrame?: number) {
   const { id, state: s, face, t } = f;
   const galeActive = (id === 7 || id === 9) && s === "dash" && f.move === "gale" && t >= rules.galeForce.activeFirst - 1 && t < rules.galeForce.activeLast;
   const galePlant = (id === 7 || id === 9) && s === "galePlant";
-  const solidGreen = galeActive || galePlant;
-  const p = solidGreen ? Array(7).fill("#39df91") as string[] : dye(id, costume);
+  const blackGale = isKarasu(id);
+  const galeColor = blackGale ? "#000000" : "#39df91";
+  const solidColor = galeActive || galePlant ? galeColor : undefined;
+  const p = solidColor ? Array(7).fill(solidColor) as string[] : dye(id, costume);
   const run = s === "run" || s === "dash",
     walk = s === "walk" || run,
     air = f.platform === -1;
@@ -325,15 +327,15 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     }
   }
   if (galeReadyDash) {
-    line(c, "#26c97844", -12, -27, 8, -23, 2);
-    line(c, "#8fffc466", -11, -22, 10, -20, 1);
+    line(c, blackGale ? "#00000088" : "#26c97844", -12, -27, 8, -23, 2);
+    line(c, blackGale ? "#aaaaaa66" : "#8fffc466", -11, -22, 10, -20, 1);
   }
   if (gale) {
-    line(c, "#16b96788", -14, -23, -24, -16, 3);
-    line(c, "#40ec9588", -13, -19, -22, -15, 2);
-    if (galeActive) galeWind(c, t);
+    line(c, blackGale ? "#000000cc" : "#16b96788", -14, -23, -24, -16, 3);
+    line(c, blackGale ? "#141419bb" : "#40ec9588", -13, -19, -22, -15, 2);
+    if (galeActive) galeWind(c, t, blackGale);
   }
-  if (galePlant) galeWind(c, t + rules.galeForce.activeLast);
+  if (galePlant) galeWind(c, t + rules.galeForce.activeLast, blackGale);
   if (f.invuln) c.globalAlpha = 0.6;
   if (s === "ko") {
     // A small mythic send-off: a pixel halo and folded wings as the fighter rises.
@@ -391,19 +393,19 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     line(c, ink, -2, -9 + bob * 0.5, footX - 2, footY - 4, 5);
     box(c, ink, footX - 2, footY - 3, 7, 3);
     box(c, p[2], footX - 1, footY - 4, 3, 2);
-    box(c, solidGreen ? "#39df91" : "#efad72", footX, footY - 2, 4, 1);
+    box(c, solidColor ?? "#efad72", footX, footY - 2, 4, 1);
     line(c, p[0], -3, -12 + bob * 0.6, footX * 0.74 - 3, footY - 8, 6);
     line(c, p[1], -1, -11 + bob * 0.6, footX * 0.74, footY - 7, 2);
   }
   if (double || s === "tech") {
-    for (let j = 0; j < 5; j++) box(c, solidGreen ? "#39df91" : light, -12 + j * 4, -5 + (j % 2) * 2, 2);
+    for (let j = 0; j < 5; j++) box(c, solidColor ?? light, -12 + j * 4, -5 + (j % 2) * 2, 2);
   }
   const torso = lean - 5;
   // Far sleeve braces the body even when the sword is behind the fighter.
   const elbow = lean + (hx > 0 ? -7 : 6);
   line(c, ink, lean - 3, -19 + bob, elbow - 2, -14 + bob, 5);
   box(c, p[1], elbow - 1, -16 + bob, 4, 5);
-    box(c, solidGreen ? "#39df91" : "#ed956d", elbow, -12 + bob, 3, 2);
+    box(c, solidColor ?? "#ed956d", elbow, -12 + bob, 3, 2);
   line(c, ink, torso - 1, -20 + bob, -6, -16 + bob * 0.65, 12);
   line(c, p[0], torso, -19 + bob, -5, -16 + bob * 0.65, 10);
   line(c, p[1], torso + 2, -19 + bob, -3, -15 + bob * 0.65, 7);
@@ -411,7 +413,7 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
   line(c, p[2], lean + 4, -19 + bob, -2, -12 + bob * 0.7, 2);
   box(c, ink, -6, -12 + bob * 0.65, 12, 4);
   box(c, id === 1 ? p[1] : p[2], -5, -11 + bob * 0.65, 10, 2);
-  box(c, solidGreen ? "#39df91" : gold, 2, -11 + bob * 0.65, 2, 2);
+  box(c, solidColor ?? gold, 2, -11 + bob * 0.65, 2, 2);
   if (costume === 1) box(c, p[2], -7, -13 + bob, 14, 2);
   else if (costume === 2) {
     line(c, p[3], -7, -17 + bob, -2, -11 + bob, 3);
@@ -432,7 +434,7 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     line(c, ink, 5, -12, 14, -10, 4);
     line(c, p[2], 7, -12, 14, -10, 2);
     box(c, "#781f2a", -8, -1, 2, 2);
-    box(c, "#59a78f", 6, 2, 2, 2);
+    box(c, solidColor ?? "#59a78f", 6, 2, 2, 2);
   } else if (id === 3) {
     // Kaede's high tied hair and brow crest.
     line(c, ink, 3, -13, 10, -21, 5);
@@ -455,7 +457,7 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     box(c, p[1], -7, -15, 14, 3);
     box(c, gold, -1, -14, 3, 2);
   }
-  head(c, id, p, solidGreen);
+  head(c, id, p, solidColor);
   c.restore();
   if (id !== 1) box(c, p[2], lean - 5, -19 + bob, 10, 2);
   if (id === 0) {
@@ -498,9 +500,9 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     line(c, p[1], 3, -17, 9, -9, 4);
     line(c, p[2], 9, -9, 18, -2, 3);
     box(c, ink, 16, -3, 6, 4);
-    box(c, "#39df91", 18, -3, 4, 2);
-    line(c, "#39df91", 8, 2, 23, 2, 2);
-    line(c, "#39df91", 12, 4, 20, 4, 1);
+    box(c, galeColor, 18, -3, 4, 2);
+    line(c, galeColor, 8, 2, 23, 2, 2);
+    line(c, galeColor, 12, 4, 20, 4, 1);
     c.restore();
   }
   if (guard) {

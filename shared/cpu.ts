@@ -58,7 +58,8 @@ export function bot(level = 1, seed = 873, delay = [19, 13, 9, 6][level]) {
       away = 3 - toward,
       forward = f.face > 0 ? right : left;
     const edge = (f.x < 68 && away === left) || (f.x > 412 && away === right);
-    const reach = roster[f.id]?.reach ?? 34,
+    // Ren aims inside the blade while steering. Keep the full attack range.
+    const spacing = roster[f.id]?.blade === "Hilt" ? 19 : roster[f.id]?.reach ?? 34,
       blocking = o.state === "shield",
       strike = o.state === "attack";
     guardHabit = 0.975 * guardHabit + 0.025 * Number(blocking);
@@ -112,8 +113,8 @@ export function bot(level = 1, seed = 873, delay = [19, 13, 9, 6][level]) {
       (strike && o.left < delay + 12) ||
       ["land", "release", "hit"].includes(o.state);
     const chasing = o.combo > 0 || punish;
-    const peel = !edge && d < reach - 5 && o.combo === 0;
-    const drift = peel ? away : d > reach ? toward : 0;
+    const peel = !edge && d < spacing - 5 && o.combo === 0;
+    const drift = peel ? away : d > spacing ? toward : 0;
     const jumpAt = (full: boolean) => {
       lastJump = g.tick;
       hold(jump | toward, full ? 5 : 1);
@@ -194,7 +195,7 @@ export function bot(level = 1, seed = 873, delay = [19, 13, 9, 6][level]) {
       )
         jumpAt(true);
       else if (edge && d < 22 && random() < 0.27) dash(toward);
-      else if (peel && precise && !chasing && f.id === 0 && random() < 0.43) {
+      else if (peel && precise && !chasing && roster[f.id]?.blade === "Tip" && random() < 0.43) {
         hold(away, 4);
         hold(toward | attack, 1);
       } else if (!chasing && !edge && pressure > 0.35 && random() < 0.18)

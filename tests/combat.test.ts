@@ -58,12 +58,12 @@ test("nine fighters have one configured strength and weakness and exact derived 
   assert.equal(roster.length, 9);
   assert.equal(fighterConfig.length, 9);
   assert.deepEqual(roster.map((r) => r.name), ["Rei", "Aki", "Ren", "Kaede", "Nami", "Tsubame", "Daigo", "Kaze", "Iwa"]);
-  near(bladeMultiplier(0, 0), .8);
+  near(bladeMultiplier(0, 0), 1);
   near(bladeMultiplier(0, .5), 1);
   near(bladeMultiplier(0, 1), 1.2);
   near(bladeMultiplier(2, 0), 1.2);
   near(bladeMultiplier(2, .5), 1);
-  near(bladeMultiplier(2, 1), .8);
+  near(bladeMultiplier(2, 1), 1);
   assert.equal(roster[3].shieldstunInflicted, 1.2);
   assert.equal(roster[3].groundDash, .85);
   assert.equal(roster[5].jumps, 2);
@@ -141,7 +141,7 @@ test("First Blood damage does not change hitstun or knockback", () => {
   step(rei, A, 0); step(aki, A, 0);
   until(rei, () => rei.p[1].combo === 1);
   until(aki, () => aki.p[1].combo === 1);
-  assert.equal(100 - rei.p[1].hp, 5);
+  assert.equal(100 - rei.p[1].hp, 6);
   assert.equal(100 - aki.p[1].hp, 5);
   assert.equal(rei.p[1].left, aki.p[1].left);
   run(rei, rei.stop); run(aki, aki.stop);
@@ -419,7 +419,7 @@ test("Kaze armor absorbs one attack's force, but keeps full and lethal damage", 
   }
   const g = armored(), [kaze] = g.p;
   assert.ok(g.events.some((e) => e.type === "armor"));
-  assert.equal(kaze.hp, 96);
+  assert.equal(kaze.hp, 94);
   assert.equal(kaze.state, "galePlant", "a same-frame Gale hit leaves Kaze in the planted state");
   assert.equal(kaze.galeArmorSpent, true);
   assert.equal(kaze.invuln, 0);
@@ -966,9 +966,9 @@ test("crouch lowers hurt circles, angled strikes have different poses", () => {
 });
 test("same collision, opposite sweetspots. Neutral fighter has no multiplier", () => {
   for (const [d, damages] of [
-    [12, [11, 11, 13]],
+    [12, [12, 11, 13]],
     [24, [12, 11, 12]],
-    [36, [14, 11, 10]],
+    [36, [14, 11, 12]],
   ] as const) {
     for (const [id, dmg] of damages.entries()) {
       const g = duel(d, id),
@@ -1278,4 +1278,44 @@ test("input buffers expire after five action ticks, held attack never repeats", 
               : "attack",
       );
     }
+});
+
+test("Blade steering changes starts and reversals only in the intended movement mode", () => {
+  for (const id of [0, 1, 2, 9]) {
+    const g = duel(110, id), f = g.p[0];
+    const wind = id === 9 ? 1.06 : 1;
+    step(g, R, 0);
+    near(f.vx, .65 * wind * (id === 2 ? .8 : 1));
+    run(g, 5, R);
+    near(f.vx, 1.8 * wind);
+    step(g, L, 0);
+    near(f.vx, (1.8 - 1.22 * (id === 2 ? .8 : 1)) * wind);
+    f.vx = 0;
+    run(g, 8, J);
+    assert.equal(f.platform, -1);
+    step(g, R, 0);
+    near(f.vx, .2 * wind * (id === 0 ? .8 : 1));
+    run(g, 16, R);
+    const cap = 2.5 * wind * (id === 9 ? 1.2 : 1);
+    near(f.vx, cap);
+    step(g, L, 0);
+    near(f.vx, cap - .27 * wind * wind * (id === 0 ? .8 : 1));
+  }
+});
+
+test("Blade power ramps from center and scales real launch once", () => {
+  for (const id of [0, 2, 9]) {
+    for (let i = 0; i <= 100; i++) {
+      const offset = (i - 50) / 50;
+      near(bladeMultiplier(id, i / 100), 1 + .2 * (id === 9 ? 1 : Math.max(0, id === 0 ? offset : -offset)));
+    }
+    for (const d of [12, 24, 36]) {
+      const g = duel(d, id), base = duel(d);
+      for (const game of [g, base]) until(game, () => !!game.stop, R | A);
+      const mult = bladeMultiplier(id, g.p[0].zone);
+      near(g.p[1].power, base.p[1].power * mult, .005);
+      const opening = Math.round(11 * mult * 1.1);
+      assert.equal(100 - g.p[1].hp, id === 9 ? Math.round(opening / 2) : opening);
+    }
+  }
 });

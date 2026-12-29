@@ -817,3 +817,15 @@ input[type="range"] {
     justify-content: start;
   }
 }
+
+.homeVersion {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  color: #cec6bb;
+  font: 14px/1.3 Arial, sans-serif;
+  pointer-events: none;
+}
+@media (max-width: 520px) {
+  #stage:has(.homeVersion) { padding-top: 38px; }
+}
