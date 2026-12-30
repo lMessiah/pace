@@ -7,7 +7,7 @@ import {
   bladeRadius,
   galeShoulder,
 } from "../shared/geometry";
-import { rules, hasGaleForce, isKarasu } from "../shared/sim";
+import { rules, hasGaleForce, isKarasu, breakArmorActive } from "../shared/sim";
 import type { Fighter, Blade } from "../shared/api";
 const { sin, cos, round: r, min, max, abs } = Math;
 const dyes = [
@@ -99,6 +99,15 @@ faces.push([
   "  #hhhhhhhhh#  ", " #hha#hhh#ahh# ", " #hh##hhh##hh# ", " #hhhggggghhh# ",
   "  #hhggggghh#  ", "   #hgggggh#   ", "    #hsssh#    ", "     #sss#     ",
 ]);
+// Toki's twin knots, raised brows, pink cheeks and crooked grin.
+dyes.push(["#71254a", "#e34851", "#ffba32", "#fff4b1", "#261932", "#663452", "#ee8251"]);
+faces.push([
+  "   ###     ###  ", "  #hgg#   #hgg# ", "  #hhh#####hhh# ",
+  "   #ccccccccc#  ", "  #hhggghhhhgh# ", " #hhhhhhhhhhhh# ",
+  " #hhhffhhfffhh# ", " #hhfefffffffh# ", " #hfffeffffeff# ",
+  " #hfffeffffef#  ", " #sfssfffffss#  ", "  #fff####wff#  ",
+  "  #sfff#bb#f#   ", "   #sffffff#    ", "    ##sss##     ", "      ###       ",
+]);
 const costumeDyes = [
   null,
   ["#432b58", "#78509a", "#c594cf", "#fff0d6"],
@@ -107,7 +116,7 @@ const costumeDyes = [
 ] as const;
 function dye(id: number, costume: number) {
   const p = dyes[id];
-  if (!costume) return p;
+  if (!costume || id === 10) return p;
   return [...(costumeDyes[costume] || costumeDyes[0] || []), ...p.slice(4)];
 }
 // Scanline sprite map. Hair, trim and cloth inks are shared with the costume.
@@ -628,6 +637,16 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     c.restore();
   }
   if (s === "paralyzed") {
+    if (breakArmorActive(f)) {
+      // The gold segments disappear as soon as the victim can be launched.
+      for (let j = 0; j < 8; j++) {
+        const a = j * Math.PI / 4;
+        for (let k = -4; k <= 4; k++) {
+          const angle = a + k * .06;
+          box(c, k === 0 ? light : gold, x + 23*cos(angle), y - 15 + 23*sin(angle), 2, 2);
+        }
+      }
+    }
     const phase = Math.floor(f.broken / 2);
     for (let j = 0; j < 5; j++) {
       const side = (j + phase) % 2 ? 1 : -1;

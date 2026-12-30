@@ -10,6 +10,7 @@ export type TutorialRule =
   | "retreat"
   | "fastfall"
   | "drop"
+  | "dropAerial"
   | "slideNair"
   | "twoHit"
   | "threeHit"
@@ -144,6 +145,18 @@ export const tutorialLessons: TutorialLesson[] = [
     start: { x: 135, platform: 1 },
     dummy: { x: 360 },
     rule: "drop",
+  },
+  {
+    id: "drop-aerial",
+    section: "movement",
+    title: "Platform drop aerial",
+    subtitle: "Platform control",
+    objective: "Attack in the air after dropping through a platform.",
+    steps: ["Tap Down on the platform.", "Release Down and tap Attack before landing."],
+    stage: 0,
+    start: { x: 135, platform: 1 },
+    dummy: { x: 360 },
+    rule: "dropAerial",
   },
   {
     id: "platform-airdash-nair",
@@ -376,7 +389,7 @@ export const tutorialLessons: TutorialLesson[] = [
     title: "Dash out of shield",
     subtitle: "Shield defense",
     objective: "Leave guard with a dash and cross the gap safely.",
-    steps: ["You start already guarding. Double tap a direction, or use Dash.", "The dash exits shield immediately and carries through the opponent.", "Your shield is no longer active during the committed dash."],
+    steps: ["Hold Shield, then double tap a direction or use Dash.", "The dash exits shield immediately and carries through the opponent.", "Your shield is no longer active during the committed dash."],
     stage: 1,
     start: { x: 195, platform: 0, face: 1 },
     dummy: { x: 280 },
@@ -704,6 +717,10 @@ export function updateTutorial(g: Game, input: number, run: TutorialRun) {
     case "shffl":
       run.completed = run.shortHopLanded && run.sawAerial && run.sawFastfallAfterAerial && run.landedAfterFastfall;
       break;
+    case "dropAerial":
+      run.completed = run.sawDrop && f.platform < 0 && f.state === "attack" && aerialMoves.includes(f.move);
+      if (f.platform >= 0) run.sawDrop = false;
+      break;
     case "drop":
       run.completed = run.sawDrop;
       break;
@@ -750,7 +767,7 @@ export function updateTutorial(g: Game, input: number, run: TutorialRun) {
       run.completed = run.blockedDummy && run.punishedDummy;
       break;
     case "shieldDash":
-      run.completed = run.sawDash;
+      run.completed = g.events.some(e => e.i === 0 && e.type === "shieldDash");
       break;
     case "shieldJump":
       run.completed = run.shieldJumpSeen;
@@ -772,6 +789,7 @@ export function tutorialStatus(run: TutorialRun) {
     case "retreat": return "Jump, then hold away from your facing";
     case "fastfall": return run.sawFastfall ? "Fastfall started" : "Wait for the apex, then tap Down";
     case "shffl": return `${run.shortHopLanded ? "✓" : "·"} short hop · ${run.sawAerial ? "✓" : "·"} aerial · ${run.sawFastfallAfterAerial ? "✓" : "·"} fastfall · ${run.landedAfterFastfall ? "✓" : "·"} land`;
+    case "dropAerial": return run.sawDrop ? "Attack before landing" : "Tap Down on the platform";
     case "drop": return run.sawDrop ? "Platform drop started" : "Stand on the raised platform and tap Down";
     case "slideNair": return run.sawNair ? "Air dash → neutral air" : run.sawAirDash ? "Air dash complete · press Attack with no direction" : run.leftPlatform ? "Off the platform · air dash" : "Run off the right edge";
     case "twoHit": return `${Math.min(2, run.hitCount)} / 2 hits`;
@@ -787,7 +805,7 @@ export function tutorialStatus(run: TutorialRun) {
     case "shieldPressure": return run.blockedFair ? "Forward air blocked · create space before the next entry" : "0 / 1 forward air blocked";
     case "shieldBreak": return run.shieldBreakSeen ? "Shield broken · respect the recovery" : "Keep pressure with fresh sword presses";
     case "blockPunish": return `${run.blockedDummy ? "✓" : "·"} block · ${run.punishedDummy ? "✓" : "·"} punish`;
-    case "shieldDash": return run.sawDash ? "Dash left guard" : "0 / 1 dash out of shield";
+    case "shieldDash": return run.completed ? "Dash left guard" : "0 / 1 dash out of shield";
     case "shieldJump": return run.shieldJumpSeen ? "Jump started from shield" : "Release Shield + press Jump";
     case "galeForce": return `${run.sawOrdinaryDash ? "✓ Dash" : "Dash without Shield"} · ${run.sawGaleHit ? "✓ Gale hit" : "Shield as dash starts (or just after)"} · ${run.sawGaleFollow ? "✓ up air" : "jump after hitstop · Up + Attack"}`;
   }
@@ -807,6 +825,7 @@ export function tutorialCue(run: TutorialRun) {
       if (!run.sawAerial) return "Short hop, then press Attack.";
       if (!run.sawFastfallAfterAerial) return "Wait until the aerial starts falling.";
       return "Tap Down, then land.";
+    case "dropAerial": return "Tap Down, release it, then attack in the air.";
     case "drop": return "On a platform, tap Down.";
     case "slideNair": return run.sawAirDash ? "Press Attack for neutral air." : run.leftPlatform ? "Air dash." : "Run off the platform.";
     case "twoHit": return run.hitCount ? "Press Attack again after the hit." : "Land a neutral slash.";

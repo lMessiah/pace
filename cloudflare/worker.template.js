@@ -213,7 +213,7 @@ async function roomAPI(request, env, action) {
     return lobby ? json(lobby) : fail("Room expired", 404);
   }
   if (action === "select") {
-    if (!Number.isInteger(m.id) || m.id < 0 || m.id > 9 || !Number.isInteger(m.stage) || m.stage < 0 || m.stage > 15 || ![1,3,5].includes(m.bestOf) || !Number.isInteger(m.costume) || m.costume < 0 || m.costume > 3)
+    if (!Number.isInteger(m.id) || m.id < 0 || m.id > 9 || !Number.isInteger(m.stage) || m.stage < 0 || m.stage > 14 || ![1,3,5].includes(m.bestOf) || !Number.isInteger(m.costume) || m.costume < 0 || m.costume > 3)
       return fail("Invalid selection");
     const room = await env.DB.prepare("SELECT stage, best_of, rules_json, started FROM pace_rooms WHERE code=?").bind(m.code).first();
     if (!room || room.started) return fail("The match is already in progress", 409);

@@ -3,7 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { create, step, presetRules } from "../shared/sim";
 import { K } from "../shared/api";
-import { grandmaster } from "../shared/cpu";
+import { zenCourtyardStage } from "../shared/stage";
+import { bot, grandmaster } from "../shared/cpu";
 
 test("Grandmaster CPU is deterministic and does not spend Gale during the opening approach",()=>{
   const a=create(0,9,false,1),b=create(0,9,false,1);a.phase=b.phase="fight";
@@ -349,4 +350,36 @@ test("Karasu commits to a full jump when chasing a high opponent", () => {
     }
   }
   assert.fail("Karasu never launched");
+});
+
+test("Karasu uses grounded Fudō on either seat and in the Grandmaster arena", () => {
+  for (const seat of [0,1]) for (const playable of [false,true]) {
+    const rules = presetRules(playable ? "challenge-master" : "standard");
+    const g = create(seat ? 3 : 9,seat ? 9 : 3,false,playable ? 1 : zenCourtyardStage,3,[0,0],undefined,rules);
+    g.phase = "fight";
+    g.p[1].x = g.p[0].x + 18;
+    const boss = g.p[seat];
+    for(let n=0;n<12 && !g.stop;n++) step(g,seat ? K.attack : K.down,seat ? K.down : K.attack);
+    assert.ok(g.stop);
+    assert.equal(boss.state,"crouch");
+    assert.equal(boss.hp,97);
+    assert.equal(boss.left,0);
+  }
+});
+
+test("Aki and Karasu buffer a punish during Fudō hitstop", () => {
+  for (const id of [1,9]) {
+    const g = create(3,id,true,1), cpu = id === 9 ? grandmaster(2) : bot(3,2);
+    const f = g.p[1];
+    f.x = g.p[0].x + 20;
+    if (id === 1) Object.assign(g.p[0], {platform:-1, state:"fall", y:193, vy:-.6});
+    for(let t=0;t<24 && !g.stop;t++) {
+      step(g,t===12 ? K.attack : 0,cpu(g,1));
+    }
+    assert.ok(g.stop);
+    assert.equal(f.state,"crouch");
+    while (g.stop) step(g,0,cpu(g,1));
+    step(g,0,cpu(g,1));
+    assert.equal(f.move,id === 1 ? "up" : "jab");
+  }
 });

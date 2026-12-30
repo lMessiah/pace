@@ -11,11 +11,11 @@ export const stages = [
   "Bell Tower",
   "Wisteria Pavilion",
   "Mosslight Grotto",
-  "Lantern Current",
+  "Stillwater Eyrie",
   "Bamboo Switchback",
   "Tidebound Junk",
-  "Stillwater Eyrie",
 ];
+export const clockStage = 18;
 export const boatStage = 14;
 const deck = [[34,190,78],[103,207,83],[178,216,94],[266,207,83],[338,190,78]];
 export const canDropThrough = (stage: number, index: number) =>
@@ -78,16 +78,12 @@ const layouts = [
   [[63,183,130],[287,183,130],[154,112,172],[184,52,112]],
   // Mosslight Grotto: twin lower shelves feed one high root bridge.
   [[48,177,120],[312,177,120],[154,63,172]],
-  // Lantern Current: slow, opposing lifts turn the broad route into a timing puzzle.
-  [[36,190,84],[143,180,83],[257,180,83],[360,190,84],[83,132,82],[198,115,84],[315,132,82],[183,68,114]],
-  // Bamboo Switchback: offset landings make several routes through the grove.
-  [[36,191,77],[133,169,79],[231,191,78],[330,168,79],[54,126,78],[154,111,79],[255,128,78],[351,107,79],[184,67,111]],
-  [],
-  // Stillwater Eyrie deliberately favors disengagement: distant high roosts,
-  // lower side terraces, and a short central roof offer several safe resets.
   [[18,91,92],[370,91,92],[104,151,88],[288,151,88],[188,124,104]],
+  [[62,155,356]],
+  [],
 ];
 export function platforms(stage: number, clock: number) {
+  if (stage === clockStage) return platforms(12, clock);
   if (stage === zenGardenStage)
     return [[0, 231, 480]].map(([x, y, w]) => ({ x, y, w }));
   if (stage === zenCourtyardStage)
@@ -109,8 +105,6 @@ function movingY(stage: number, i: number, y: number, clock: number) {
   if (stage === 6 && i !== 0) { amplitude = i === 3 ? 17 : 10; period = 32 + i * 9; }
   // Sunken Ward's floating market decks bob out of phase.
   if (stage === 7 && i !== 0) { amplitude = i === 3 ? 14 : 9; period = 48 + i * 8; }
-  // Lantern Current alternates lift heights with a broad, readable cycle.
-  if (stage === 12 && i > 2) { amplitude = i === 8 ? 12 : 18; period = 110 + i * 7; }
   // Wisteria Pavilion's high perch slowly sinks and rises on a quiet cycle.
   if (stage === 10 && i === 4) { amplitude = 10; period = 170; }
   return amplitude

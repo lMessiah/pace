@@ -277,7 +277,7 @@ test("shield pressure and defense lessons grade their actual guard interactions"
 test("shield exit drills require dash and jump events from the guarded start", () => {
   const dash = drill("dash-shield-exit");
   assert.equal(dash.game.p[0].state, "shield");
-  dash.game.events = [{ i: 0, type: "dash", x: 195, y: 231 }];
+  dash.game.events = [{ i: 0, type: "shieldDash", x: 195, y: 231 }];
   updateTutorial(dash.game, K.right, dash.run);
   assert.equal(dash.run.completed, true);
 
@@ -301,4 +301,15 @@ test("optional platform tech grades the ordered ledge, air dash, neutral-air rou
   game.events = [];
   updateTutorial(game, 0, run);
   assert.equal(run.completed, true);
+});
+
+test("platform drop aerial requires an attack during the descent", () => {
+  const {game,run} = drill("drop-aerial");
+  for (let n = 0; n < 12 && !run.completed; n++) {
+    const input = n === 0 ? K.down : n === 4 ? K.attack : 0;
+    step(game,input,0);
+    updateTutorial(game,input,run);
+    if(n < 4) assert.equal(run.completed,false);
+  }
+  assert.equal(run.completed,true);
 });

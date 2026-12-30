@@ -104,7 +104,7 @@ function hud(c: C, g: Game, names: string[]) {
         2,
       );
     }
-    for (let j = 0; j < 2; j++)
+    for (let j = 0; j <= Math.floor(g.bestOf / 2); j++)
       disc(c, g.wins[i] > j ? gold : "#694556", 205 - j * 11, 247, 4);
     c.restore();
     text(
@@ -116,7 +116,7 @@ function hud(c: C, g: Game, names: string[]) {
       2,
       i,
     );
-    text(c, "" + f.hp, flip(167), 242, gold, 2);
+    text(c, "" + Math.ceil(f.hp), flip(150), 242, gold, 2);
   });
   box(c, ink, 217, 239, 46, 27);
   text(
@@ -148,6 +148,25 @@ function hud(c: C, g: Game, names: string[]) {
     text(c, msg, 240, 81, gold, 2);
   }
 }
+// 壊す! · 16px GNU Unifont-JP bitmap, independent of OS font support.
+const breakLabel = [
+  "   #      #",
+  "   #      #              #",
+  "   #  ##########         #",
+  "   #      #       ############",
+  " ##############          #          #",
+  "   #  # #  #  #          #          #",
+  "   #  # #  #  #       ####          #",
+  "   #  #########      #   #          #",
+  "   #       #         #   #          #",
+  "   #  ##########     #  ##          #",
+  "   ###   #  #  #      ## #          #",
+  " ###   ##   # #          #",
+  "     ## #    #          #           #",
+  "        ####  #        #            #",
+  "      ###      #     ##",
+];
+
 function sparks(c: C, g: Game, reduced: boolean) {
   for (const e of effects) {
     const n = g.tick - e.tick;
@@ -215,15 +234,32 @@ function sparks(c: C, g: Game, reduced: boolean) {
           box(c, aqua, x + cos(a) * (n + 12), y - 13 + sin(a) * (n + 12), 3, 3);
         }
     } else if (type === "break") {
-      for (let j = 0; j < 9; j++)
-        box(
-          c,
-          j % 2 ? aqua : light,
-          x + (j - 4) * n * 0.65,
-          y - 22 + (n * n) / 8 - n * (j % 3),
-          3,
-          5,
-        );
+      const cy = y - 15;
+      const age = reduced ? 3 : n;
+      // Fractured shield rim, then glass splinters tumbling under gravity.
+      for (let j = 0; j < 16; j++) {
+        const a = j * Math.PI / 8;
+        const dx = cos(a), dy = sin(a);
+        const radius = 19 + age * (1.2 + (j * 7 % 5) * .55);
+        const px = x + dx * radius, py = cy + dy * radius + age * age * .11;
+        const size = max(1, 6 - age * .28);
+        if (age < 7) {
+          const r = 21 + age * 3;
+          line(c, j % 2 ? light : gold, x + dx*r, cy + dy*r,
+            x + cos(a+.30)*r, cy + sin(a+.30)*r, 2);
+        }
+        const spin = a + age * (j % 2 ? .24 : -.18);
+        const sx = cos(spin)*size, sy = sin(spin)*size;
+        line(c, ink, px-sx, py-sy, px+sx, py+sy, 4);
+        line(c, j % 3 ? aqua : gold, px-sx, py-sy, px+sx, py+sy, 2);
+        line(c, light, px, py, px+sx, py+sy);
+      }
+      const labelX = clamp(x, 24, 456), labelY = max(8, cy - 38 - min(age, 8));
+      box(c, ink, labelX - 23, labelY - 4, 46, 19);
+      breakLabel.forEach((row, j) => {
+        for (let k = 0; k < row.length; k++)
+          if (row[k] === "#") box(c, gold, labelX - 19 + k, labelY - 2 + j);
+      });
     } else if (["dash", "land", "jump", "fast"].includes(type)) {
       if (n > 8 || reduced) continue;
       for (let k = -2; k <= 2; k++)

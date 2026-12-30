@@ -81,7 +81,7 @@ test("nine fighters have one configured strength and weakness and exact derived 
   assert.equal(roster[7].shieldMax, 80);
   assert.equal(roster[8].shieldstunReceived, .6);
   assert.equal(roster[8].jumpHeight, .85);
-  assert.equal(roster[1].shieldMax, 130);
+  assert.equal(roster[1].shieldMax, 100);
   const g = create(3, 0, true);
   step(g, K.dash, 0);
   near(g.p[0].vx, rules.dash * roster[3].groundDash);
@@ -100,7 +100,7 @@ test("school passives derive movement, First Blood, and shield pushback separate
   assert.equal(kazeGaleForce.activeLast, 12);
   assert.equal(kazeGaleForce.armorLast, 12);
   assert.equal(kazeGaleForce.knockback, 5.4);
-  assert.equal(kazeGaleForce.hitstun, 25);
+  assert.equal(kazeGaleForce.hitstun, 27);
   assert.equal(kazeGaleForce.shieldDamage, moves.jab.damage * 1.8);
   assert.equal(roster[4].airDrift, 1.272, "Nami's +20% drift stacks multiplicatively with Tailwind");
 });
@@ -1183,11 +1183,11 @@ test("seeded input stress on all layouts, serialized replay and bounds", () => {
 });
 
 test("all large and moving stage layouts remain deterministic and safe-bounded", () => {
-  assert.equal(stages.length, 16);
-  for (const id of [2, 6, 7, 10, 12]) {
+  assert.equal(stages.length, 15);
+  for (const id of [2, 6, 7, 10]) {
     const first = platforms(id, 360), replay = platforms(id, 360);
     assert.deepEqual(first, replay);
-    assert.ok(first.length >= (id === 2 ? 4 : id === 10 ? 5 : id === 12 ? 9 : 6));
+    assert.ok(first.length >= (id === 2 ? 4 : id === 10 ? 5 : 6));
     assert.notDeepEqual(first, platforms(id, 0));
     for (const p of first) {
       assert.ok(p.x >= 0 && p.x + p.w <= stageWidth(id));
@@ -1200,8 +1200,8 @@ test("all large and moving stage layouts remain deterministic and safe-bounded",
     for (const p of platforms(id, 0)) assert.ok(p.x >= 0 && p.x + p.w <= 480);
   }
   assert.notDeepEqual(platforms(10, 0), platforms(10, 360), "Wisteria Pavilion's high perch moves on simulation time");
-  const camp = platforms(15, 0);
-  assert.equal(stages[15], "Stillwater Eyrie");
+  const camp = platforms(12, 0);
+  assert.equal(stages[12], "Stillwater Eyrie");
   assert.equal(camp.length, 6);
   assert.ok(camp[1].y < camp[3].y && camp[2].y < camp[4].y, "high outer roosts sit above lower approach terraces");
   assert.ok(camp[1].x < 120 && camp[2].x + camp[2].w > 350, "the separated outer roosts invite long defensive resets");
@@ -1363,36 +1363,109 @@ test("all five Tidebound planks block drops and allow walking across seams", () 
   assert.deepEqual([...walked], [0,1,2,3,4]);
 });
 
-test("Ren's launcher holds through landing and a close up tilt clips its peak", () => {
-  for (const follow of [false,true]) {
-    const g = duel(12,2), [a,b] = g.p;
-    step(g,A|D,0);
-    until(g, () => !!b.renLauncher);
+test("Blade up tilts confirm into aerials and cannot chain into another up tilt", () => {
+  for (const id of [0,2,3]) for (const aerial of [false,true]) {
+    const g = duel(12,id), [a,b] = g.p;
+    until(g, () => !!b.bladeLauncher, A|U);
+    assert.equal(b.left,33);
+    assert.equal(b.vx,0);
+    run(g,g.stop);
+    for(let n=0;n<40 && b.state==="hit" && b.combo===1;n++)
+      step(g,aerial ? (n < 6 ? J : A|U) : n%2 ? 0 : A|U,0);
+    assert.equal(a.stats.sword,aerial?2:1);
+    if(aerial) assert.equal(a.move,"uair");
+  }
+});
+
+test("Blade down tilt gives a forgiving true neutral air without a true second low", () => {
+  for (const id of [0,2,3]) for (const distance of [12,22,32,38]) {
+    const g = duel(distance,id), [a,b] = g.p;
+    until(g, () => b.bladeLauncher === "low", A|D);
+    assert.equal(b.vx,0);
+    assert.equal(b.vy,-5.55);
     run(g,g.stop,0,R);
-    const x = b.x;
-    let height = 0;
-    for (let n=0; n<60; n++) {
-      step(g,follow && n===9 ? A|U : 0, n%2 ? R|S|J|A : 0);
-      height = Math.max(height,231-b.y);
-      if (b.combo === 2 || b.platform >= 0) break;
-      assert.equal(b.state,"hit");
-      assert.equal(b.x,x);
+    for (const delay of [1,4,8]) {
+      const follow = structuredClone(g);
+      run(follow,a.left+delay);
+      run(follow,6,J);
+      until(follow,()=>follow.p[1].combo===2,A,0,10);
+      assert.equal(follow.p[0].move,"nair");
     }
-    assert.ok(height >= 54 && height < 55);
-    if (follow) {
-      assert.equal(a.move,"up");
-      assert.equal(b.combo,2);
-      assert.ok(!b.renLauncher);
-      assert.ok(b.y < 178);
-    } else {
-      assert.equal(b.platform,0);
-      assert.equal(b.left,4);
-      assert.equal(b.stats.techs,0);
-      run(g,4);
-      assert.equal(b.state,"hit");
-      step(g,0,0);
-      assert.notEqual(b.state,"hit");
-    }
+    for (let t=0;t<45 && b.state==="hit";t++) step(g,t%2 ? 0 : A|D,0);
+    assert.equal(a.stats.sword,1);
+    assert.equal(b.platform,-1);
+    assert.notEqual(b.state,"hit");
+    step(g,0,J);
+    assert.equal(b.state,"rise");
+  }
+});
+
+test("Aki takes normal hits from jabs, tilts, dash attack and grounded Gale", () => {
+  for (const [id, input, move] of [[3,A,"jab"],[3,A|U,"up"],[3,A|D,"low"],[3,A|R,"forward"],
+      [3,A|R,"rush"],[7,K.dash|S,"gale"]] as const) {
+    const g = duel(move === "rush" ? 43 : 16,id);
+    if (move === "rush") g.p[0].state = "run";
+    until(g,()=>!!g.stop,input,D);
+    if (move !== "gale") assert.equal(g.p[0].move,move);
+    assert.equal(g.p[1].state,"hit",move);
+    assert.ok(!g.p[1].groundedCancel);
+    assert.ok(g.p[1].left > 0);
+  }
+});
+
+test("Aki holds crouch through aerial hitstop and can punish immediately", () => {
+  for (const [id, move] of [[3,A],[3,A|R],[9,A],[1,A|D]]) {
+    const normal = duel(16,id), crouch = duel(16,id);
+    for (const game of [normal,crouch]) Object.assign(game.p[0],{y:212,platform:-1,state:"fall"});
+    until(normal,()=>!!normal.stop,move);
+    until(crouch,()=>!!crouch.stop,move,D);
+    const b = crouch.p[1];
+    assert.equal(b.stats.received,normal.p[1].stats.received/2);
+    assert.equal(crouch.stop, normal.stop);
+    assert.equal(b.state,"crouch");
+    assert.equal(b.left,0);
+    assert.equal(b.vy,0);
+    assert.equal(b.vx,2);
+    run(crouch,crouch.stop,0,D);
+    step(crouch,0,D|A);
+    assert.equal(b.move,"low");
+    assert.equal(b.platform,0);
+  }
+});
+
+test("only boosted Rei and Ren contacts stun a crouching Aki", () => {
+  for (const id of [0,2]) for (const distance of [13,37]) {
+    const g = duel(distance,id);
+    Object.assign(g.p[0],{y:212,platform:-1,state:"fall"});
+    until(g,()=>!!g.stop,A,D);
+    const strong = id === 0 ? distance === 37 : distance === 13;
+    assert.equal(g.p[0].stats.sweet,Number(strong));
+    const b = g.p[1];
+    assert.equal(b.state,strong ? "hit" : "crouch");
+    if (strong) assert.equal(b.left,22);
+    run(g,g.stop+2,0,D);
+    assert.equal(b.platform,0);
+  }
+});
+
+test("break armor prevents launch and lethal damage through frame 20 only", () => {
+  for (const frame of [20,21]) {
+    const g = duel(16,3), b = g.p[1];
+    g.training = false;
+    b.hp = 3;
+    b.shield = .1;
+    b.regen = 10;
+    step(g,0,S);
+    assert.equal(b.broken,60);
+    run(g,frame-moves.jab.startup-1);
+    until(g,()=>!!g.stop || g.phase==="end",A);
+    assert.equal(60-b.broken,frame);
+    if(frame===20) {
+      assert.equal(b.hp,1);
+      assert.equal(b.state,"paralyzed");
+      run(g,g.stop);
+      assert.equal(b.broken,40);
+    } else assert.equal(b.hp,0);
   }
 });
 
@@ -1450,36 +1523,6 @@ test("midstage lows and separate wall combos never accumulate an escape", () => 
       if (wall && n === 22) run(g, 50);
     }
     assert.ok(a.stats.sword >= 3);
-  }
-});
-
-test("Ren only launches the first two linked lows and retains the wall escape", () => {
-  for (const wall of [false, true]) {
-    const g = duel(32, 2), [ren, victim] = g.p;
-    if (wall) { ren.x = 418; victim.x = 450; }
-    for (let frame = 0; frame < 90 && ren.stats.sword < 3; frame++) {
-      const hits = ren.stats.sword;
-      step(g, frame % 40 === 0 ? A | D : 0, 0);
-      if (ren.stats.sword > hits && hits < 2) {
-        assert.equal(victim.renLauncher, true);
-        assert.equal(victim.vx, 0);
-      }
-    }
-    assert.equal(ren.stats.sword, 3);
-    assert.ok(!victim.renLauncher);
-    if (wall) {
-      assert.equal(victim.state, "rise");
-      assert.ok(g.events.some(e => e.type === "escape"));
-    } else {
-      assert.equal(victim.combo, 3);
-      assert.equal(victim.left, 21);
-      assert.ok(victim.vx > 0);
-      near(victim.ny, -Math.sin(moves.low.angle * Math.PI / 180));
-      run(g, 50);
-      assert.equal(victim.consecutiveLows, undefined);
-      victim.x = ren.x + 32;
-      until(g, () => !!victim.renLauncher, A | D);
-    }
   }
 });
 

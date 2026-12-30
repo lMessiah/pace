@@ -110,14 +110,9 @@ try {
   await press("Escape");
   await act("tutorial");
   await snap(p, "tutorial-movement");
-  assert.match(await p.locator(".courseIntro h2").innerText(), /movement/i);
-  await act("course-advanced");
-  await act("toggle-lesson-platform-airdash-nair");
-  assert.equal(await p.locator("[data-action=toggle-lesson-platform-airdash-nair]").innerText(), "Remove drill");
-  await p.reload();
-  await act("tutorial");
-  await act("course-advanced");
-  assert.equal(await p.locator("[data-action=toggle-lesson-platform-airdash-nair]").innerText(), "Remove drill");
+  assert.equal(await p.locator(".courseTabs").count(),0);
+  assert.equal(await p.locator("[data-action=start-lesson-drop-aerial]").count(),1);
+  assert.equal(await p.locator("[data-action=start-lesson-dash-shield-exit]").count(),1);
   await p.setViewportSize({ width: 390, height: 844 });
   await snap(p, "tutorial-mobile");
   assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -166,7 +161,7 @@ try {
   assert.equal(await p.locator(".courseIntro > strong").count(), 0);
   assert.equal(await p.locator(".lessonCardTop b").first().innerText(), "DONE");
   assert.equal(await p.locator(".lessonCardTop small").first().textContent(), "1. Ground basics");
-  await act("course-spacing");
+  await act("home"); await act("dojo"); await act("techniques");
   await snap(p, "tutorial-spacing");
   await act("start-lesson-spacing-tip");
   await p.keyboard.down("ArrowRight");
@@ -184,7 +179,7 @@ try {
   await p.keyboard.up("ArrowRight");
   await p.waitForFunction(() => document.getElementById("lessonStatus")?.textContent?.startsWith("Complete"));
   await act("tutorialCourse");
-  await act("course-combos");
+
   await snap(p, "tutorial-combos");
   await act("start-lesson-air-juggle");
   assert(await p.locator("#tenguCoach .tenguFace").isVisible());
@@ -200,7 +195,7 @@ try {
   await snap(p, "tutorial-upair-juggle");
   await p.goto(url);
   await act("tutorial");
-  await act("course-pressure");
+
   await snap(p, "tutorial-pressure");
   await act("start-lesson-down-tilt-shield");
   await p.keyboard.down("ArrowDown");
@@ -209,7 +204,7 @@ try {
   await p.waitForFunction(() => document.getElementById("lessonStatus")?.textContent?.startsWith("Complete"), null, { timeout: 12000 });
   await snap(p, "tutorial-down-tilt-shield");
   await act("tutorialCourse");
-  await act("course-advanced");
+  await act("home"); await act("dojo"); await act("techniques");
   await act("start-lesson-shffl");
   await p.keyboard.down("z");
   await p.waitForTimeout(55);
@@ -221,24 +216,24 @@ try {
   await p.waitForFunction(() => document.getElementById("lessonStatus")?.textContent?.startsWith("Complete"), null, { timeout: 12000 });
   await snap(p, "tutorial-shffl");
   await act("tutorialCourse");
-  await act("course-combos");
+
   await act("start-lesson-up-tilt-upair");
   await snap(p, "tutorial-up-tilt-upair");
   await p.goto(url);
   await act("tutorial");
-  await act("course-combos");
+  await act("home"); await act("dojo"); await act("techniques");
   await act("start-lesson-dair-up-tilt");
   await snap(p, "tutorial-dair-up-tilt");
   await p.goto(url);
   await act("tutorial");
-  await act("course-defense");
+  await act("home"); await act("dojo"); await act("techniques");
   await snap(p, "tutorial-defense");
   await act("start-lesson-jump-shield-exit");
   await p.keyboard.press("z");
   await p.waitForFunction(() => document.getElementById("lessonStatus")?.textContent?.startsWith("Complete"), null, { timeout: 12000 });
   await p.goto(url);
   await act("tutorial");
-  await act("course-defense");
+
   await act("start-lesson-block-punish");
   await p.keyboard.down("Shift");
   await p.waitForFunction(() => document.getElementById("lessonStatus")?.textContent?.includes("✓ block"), null, { timeout: 12000 });
@@ -246,7 +241,7 @@ try {
   await p.keyboard.up("Shift");
   await p.goto(url);
   await act("tutorial");
-  await act("course-defense");
+  await act("home"); await act("dojo"); await act("techniques");
   await act("start-lesson-mixed-shield-punish");
   await p.keyboard.down("Shift");
   await p.waitForFunction(() => document.getElementById("lessonStatus")?.textContent?.includes("✓ block"), null, { timeout: 12000 });
@@ -254,7 +249,7 @@ try {
   await p.keyboard.up("Shift");
   await p.goto(url);
   await act("tutorial");
-  await act("course-combos");
+
   await act("start-lesson-two-hit");
   await p.waitForTimeout(150);
   await p.keyboard.press("x");
@@ -269,7 +264,7 @@ try {
   await click(p,"tutorialStep");
   await click(p,"tutorialFullSpeed");
   await act("tutorialCourse");
-  await act("course-mastery");
+  await act("home"); await act("dojo"); await act("techniques");
   await snap(p, "tutorial-mastery");
   assert.match(await p.locator(".lessonCard").allInnerTexts().then((items) => items.join(" ")), /Gale Force/);
   await act("start-lesson-kaze-gale-force");
@@ -310,9 +305,9 @@ try {
   await snap(p, "room");
   await act("pick0");
   await click(q, "pick2");
-  assert.equal(await p.locator(".maps button").count(), 16, "all original and new stages are selectable");
-  await act("stage15");
-  await q.waitForSelector("[data-action=stage15].active");
+  assert.equal(await p.locator(".maps button").count(), 15, "all original and new stages are selectable");
+
+
   await act("stage14");
   await q.waitForSelector("[data-action=stage14].active");
   await act("stage13");

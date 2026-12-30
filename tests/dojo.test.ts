@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { K } from "../shared/api";
-import { create, step } from "../shared/sim";
-import { stages, platforms, zenCourtyardStage, zenGardenStage } from "../shared/stage";
+import { create, step, tokiId } from "../shared/sim";
+import { clockStage, stages, platforms, zenCourtyardStage, zenGardenStage } from "../shared/stage";
 import { dojoChallenges, dojoTrialsCleared, newDojoRun, observeDojo } from "../client/dojo";
 import { createDojoOpponent } from "../client/dojo-opponent";
 
@@ -44,14 +44,14 @@ test("fixed Dojo sparring uses varied legal CPU actions while The Anvil stays on
 
 test("Zen Garden is a flat exclusive practice stage and remains outside competitive stage selection", () => {
   assert.equal(zenGardenStage, 16);
-  assert.equal(stages.length, 16);
+  assert.equal(stages.length, 15);
   assert.deepEqual(platforms(zenGardenStage, 0), [{ x: 0, y: 231, w: 480 }]);
   assert.deepEqual(platforms(zenGardenStage, 1234), platforms(zenGardenStage, 0));
 });
 
 test("Grandmaster arena keeps Zen Garden separate from Courtyard's platform geometry", () => {
   assert.equal(zenCourtyardStage, 17);
-  assert.equal(stages.length, 16, "neither Zen variant enters competitive selection");
+  assert.equal(stages.length, 15, "neither Zen variant enters competitive selection");
   assert.deepEqual(platforms(zenCourtyardStage, 0), [
     { x: 0, y: 231, w: 480 }, { x: 90, y: 179, w: 93 }, { x: 297, y: 179, w: 93 },
   ]);
@@ -97,4 +97,29 @@ test("Redirection requires a directional DI input and grades a full avoided foll
   assert.equal(run.count, 0);
   observeDojo(g, challenge, run, 0);
   assert.equal(run.count, 1);
+});
+
+test("precision and string opponents dash without attacking or guarding", () => {
+  for (const challenge of dojoChallenges.filter(c => c.category === "Precision" || c.id === "string")) {
+    const g = create(0, 1, true, zenGardenStage);
+    const input = createDojoOpponent(challenge, 3, 42);
+    const directions = new Set<number>();
+    for (let frame = 0; frame < 360; frame++) {
+      const mask = input(g);
+      assert.equal(mask & (K.attack | K.shield), 0);
+      if (mask & K.dash) directions.add(mask & (K.left | K.right));
+      step(g, 0, mask);
+    }
+    assert.equal(directions.size, 2);
+  }
+});
+
+test("The Clock uses Stillwater geometry and Toki has two air jumps and reduced damage", () => {
+  assert.deepEqual(platforms(clockStage, 80), platforms(stages.indexOf("Stillwater Eyrie"), 80));
+  const game = create(1, tokiId, true, clockStage);
+  const [player, toki] = game.p;
+  assert.equal(toki.jumps, 2);
+  toki.x = player.x + 20;
+  for (let frame = 0; frame < 12 && !game.stop; frame++) step(game, 0, K.attack);
+  assert.equal(player.stats.received, 4.5);
 });

@@ -1,6 +1,6 @@
 {
   "name": "pace",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Pace, a two-player pixel fighting game",
   "scripts": {
     "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",

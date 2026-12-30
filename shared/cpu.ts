@@ -3,9 +3,45 @@ import { footwork } from "./footwork";
 import { K, type Game } from "./api";
 import { jumpSquat, hasGaleForce, roster, rules, fighterStats } from "./sim";
 const { jump, attack, shield, up, down, left, right, dash: dashKey } = K;
+// Read spacing on a separate clock so a feint can bait a real crouch.
+// Only the fighter's own hitstop confirms that it is time to counter.
+function fudoRead(seed: number, level: number) {
+  let next = 0, until = 0;
+  let rng = Math.imul(seed - 1, 0x9e3779b1) ^ 0x75b1c91c;
+  return (g: Game, i: number, dx: number, dy: number, threat: boolean) => {
+    const f = g.p[i];
+    if (g.phase !== "fight") {
+      next = until = 0;
+      return;
+    }
+    if (f.platform < 0 || canDropThrough(g.stage, f.platform) ||
+        !["idle", "walk", "run", "crouch"].includes(f.state)) {
+      until = 0;
+      return;
+    }
+    if (f.state === "crouch" && (g.stop || f.attack)) {
+      until = 0;
+      next = g.clock + 18;
+      // Buffer a jab during freeze, turning with a slash on a cross-up.
+      const behind = Math.sign(dx) !== f.face;
+      return attack | (behind ? (dx < 0 ? left : right) : dy > 18 ? up : 0);
+    }
+    if (g.stop) return;
+    if (g.clock < until) return down;
+    if (g.clock < next || Math.abs(dx) > 49 || dy < -14 || dy > 39) return;
+    next = g.clock + [42, 34, 26, 22][level];
+    rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
+    const chance = [.12, .32, .62, .79][level] * (threat ? 1 : .76);
+    if (rng / 4294967296 >= chance) return;
+    until = g.clock + [8, 10, 13, 15][level];
+    return down;
+  };
+}
+
 // Plans are short strings of legal held inputs. Opponent information comes
 // exclusively from delayed observations taken before either side acts.
 export function bot(level = 1, seed = 873, delay = [21, 17, 14, 12][level]) {
+  const fudo = fudoRead(seed, level);
   const mix = level >= 2 ? footwork(level, seed ^ 0x3adc66e9) : undefined;
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -14,6 +50,7 @@ export function bot(level = 1, seed = 873, delay = [21, 17, 14, 12][level]) {
   let guardSeed = (seed ^ 0x517cc1b7) >>> 0;
   const guardRoll = () =>
     (guardSeed = (Math.imul(guardSeed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  let nextLow = 0;
   let nextRead = 0, blockAt = -1;
   const skill = [0.38, 0.63, 0.81, 0.94][level];
   const mastery = [0.22, 0.46, 0.72, 0.96][level];
@@ -50,12 +87,13 @@ export function bot(level = 1, seed = 873, delay = [21, 17, 14, 12][level]) {
   }
   return (g: Game, i: number): number => {
     if (g.phase !== "fight") {
+      fudo(g, i, 0, 0, false);
       mix?.reset();
       plan.length = history.length = 0;
       lastJump = -90;
       lastShield = -60;
       pressure = guardHabit = 0;
-      nextRead = 0;
+      nextLow = nextRead = 0;
       blockAt = -1;
       return 0;
     }
@@ -74,7 +112,7 @@ export function bot(level = 1, seed = 873, delay = [21, 17, 14, 12][level]) {
     const edge = (f.x < 68 && away === left) || (f.x > 412 && away === right);
     const trait = roster[f.id]?.strength.kind;
     const boulder = trait === "shieldstunReceived";
-    const sentinel = trait === "shieldDurability";
+    const sentinel = trait === "crouchCancel";
     const gale = trait === "galeForce";
     const canGuard = g.ruleset.shield && !f.broken && !f.guardExit;
     const mobile = ["idle", "walk", "run", "crouch"].includes(f.state);
@@ -82,6 +120,24 @@ export function bot(level = 1, seed = 873, delay = [21, 17, 14, 12][level]) {
     const spacing = roster[f.id]?.blade === "Hilt" ? 19 : roster[f.id]?.reach ?? 34,
       blocking = o.state === "shield",
       strike = o.state === "attack";
+    const jumpIn = o.platform < 0 && !blocking && o.state !== "hit" && (o.vy >= -1 || dy < 24);
+    if (sentinel && (jumpIn || (f.state === "crouch" && (g.stop || f.attack)))) {
+      const read = fudo(g, i, dx, dy, true);
+      if (read !== undefined) {
+        plan.length = 0;
+        mix?.reset();
+        return read;
+      }
+    }
+    if (blocking && !air && mobile && !g.stop && d < 47 && Math.abs(dy) < 15 &&
+        toward === forward && g.tick >= nextLow && !(f.prev & attack)) {
+      nextLow = g.tick + [48, 34, 22, 14][level];
+      if (random() < [.18, .43, .73, .96][level]) {
+        plan.length = 0;
+        if (f.state === "run") { hold(down | attack, 1); return down; }
+        return down | attack;
+      }
+    }
     guardHabit = 0.975 * guardHabit + 0.025 * Number(blocking);
     pressure = 0.97 * pressure + 0.03 * Number(strike);
     if (f.guard && blockAt < 0) blockAt = g.tick;
@@ -380,6 +436,7 @@ export function bot(level = 1, seed = 873, delay = [21, 17, 14, 12][level]) {
 // Only already-applied inputs enter this queue; it never sees future keys.
 export function grandmaster(seed = 20261228) {
   const expert = bot(3, seed, 12);
+  const fudo = fudoRead(seed, 3);
   let rng = seed >>> 0, tick = 0;
   const random = () => (rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0) / 4294967296;
   const past: { range: number; height: number; mask: number; x: number; y: number; vx: number; vy: number; state: string; t: number; move: string; face: number; shield: boolean; left: number; combo: number }[] = [];
@@ -406,6 +463,7 @@ export function grandmaster(seed = 20261228) {
     tick++;
     const base = expert(g, i) & ~shield;
     if (g.phase !== "fight") {
+      fudo(g, i, 0, 0, false);
       blockedAt = -1;
       guardFrom = guardUntil = nextRead = retreatUntil = 0;
       counter = false;
@@ -454,6 +512,13 @@ export function grandmaster(seed = 20261228) {
     if (master.state === "attack" && master.platform < 0 && !master.spent && master.t < 10) return 0;
     if (master.guard && blockedAt < 0) blockedAt = tick;
     if (master.state !== "shield") blockedAt = -1;
+    const seen = past[past.length - 11];
+    if (seen && (master.state === "crouch" || (!seen.shield && seen.state !== "hit" && tick >= guardUntil))) {
+      const gap = seen.x - master.x;
+      const read = fudo(g, i, gap + seen.vx * 7, master.y - seen.y,
+        seen.vx * gap < -.5 || seen.state === "attack");
+      if (read !== undefined) return read;
+    }
     if (g.stop && master.state === "shield") return tick < guardUntil ? shield : 0;
     if (g.stop || master.state === "hit") return base;
     const grounded = master.platform >= 0;
@@ -494,6 +559,8 @@ export function grandmaster(seed = 20261228) {
         return !facing || dy > 12 ? jump | attack : 0;
     }
     if (master.state === "shield") return grounded && d > 30 ? toward | jump : 0;
+    if (grounded && mobile && facing && old.shield && d < 45 && Math.abs(dy) < 14 && !(master.prev & attack))
+      return master.state === "run" ? down : down | attack;
     // A held jump through Karasu's two-frame squat gives a full jump.
     // Release on the way up so the next aerial jump has a fresh edge.
     if (master.state === "squat") return toward | (dy > 40 ? jump : 0);
@@ -577,5 +644,62 @@ export function grandmaster(seed = 20261228) {
     if (strikeHabit && old.state !== "attack" && d < 73 && d > 46 && jitter < .22)
       return toward | dashKey;
     return base;
+  };
+}
+
+// Toki retreats to the far roost when ahead and whiff-punishes when behind.
+export function clockOpponent(seed: number) {
+  const punish = bot(3, seed, 6);
+  let jumpUntil = 0, nextDash = 0, nextJump = 0;
+  return (g: Game, i: number) => {
+    const base = punish(g, i), f = g.p[i], rival = g.p[1-i];
+    if (g.phase !== "fight") {
+      jumpUntil = nextDash = nextJump = 0;
+      return 0;
+    }
+    const dx = rival.x - f.x, distance = Math.abs(dx), height = rival.y - f.y;
+    const corner = dx > 0 ? f.x < 76 : f.x > 404;
+    const away = dx > 0 ? left : right;
+    const escape = corner ? 3 - away : away;
+    if (f.state === "hit") return base;
+    const toward = 3 - away;
+    const close = distance < 55 && Math.abs(height) < 33;
+    const threat = rival.state === "attack" && rival.t < 11 && close;
+    if (f.guard || g.stop) return f.state === "shield" ? shield : 0;
+    if (f.state === "shield") {
+      if (threat) return shield;
+      if (close && !f.guard && f.platform >= 0) return jump | attack;
+      return away | dashKey;
+    }
+    if (threat && !f.broken && f.shield > 15 && !f.guardExit && !f.connected)
+      return shield;
+    // Finish a confirmed jab string even when the next retreat is due.
+    if (f.state === "attack" && f.connected && ["jab","second"].includes(f.move))
+      return f.prev & attack ? 0 : attack;
+    if (close && !(f.prev & attack)) {
+      if (f.platform < 0) return attack | (height > 18 ? down : height < -18 ? up : 0);
+      if (f.state === "run" || f.state === "dash") return attack;
+      if (f.face !== Math.sign(dx)) return toward;
+      if (height < -16) return up | attack;
+      if (distance < 41) return attack | (rival.state === "shield" ? down : 0);
+      return toward | attack;
+    }
+    // Approach a deficit, but only probe occasionally while tied.
+    if (f.hp < rival.hp || (f.hp === rival.hp && (g.tick % 180 < 75 || g.suddenDeath))) {
+      if (distance > 54 || Math.abs(height) > 30) return base;
+    }
+    if (corner && distance > 145 && f.y < 120 && f.platform > 0) return 0;
+    if (g.tick < jumpUntil) return escape | jump;
+    if ((corner || distance < 90 || f.y > 160) && g.tick >= nextJump &&
+        (f.platform >= 0 || f.jumps && f.vy >= -1)) {
+      jumpUntil = g.tick + 9;
+      nextJump = g.tick + 19;
+      return escape | jump;
+    }
+    if (distance < 130 && g.tick >= nextDash && (f.platform >= 0 || f.airDashAvailable)) {
+      nextDash = g.tick + 20;
+      return escape | dashKey;
+    }
+    return corner && distance > 145 ? 0 : escape;
   };
 }

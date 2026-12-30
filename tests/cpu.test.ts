@@ -173,3 +173,17 @@ test("advanced openings vary retreats and platform holds, then re-engage", () =>
   assert.ok(expert.waited >= 10 && expert.waited < 55);
   assert.ok(expert.attacked >= 55 && hard.attacked >= 55);
 });
+
+test("Aki predicts jump-ins with Fudō more frequently at higher levels", () => {
+  const counts = [0,1,2,3].map(level => {
+    const g = create(1,3,true,1);
+    g.p[1].x = g.p[0].x + 30;
+    Object.assign(g.p[1], {vx:-1, vy:1, platform:-1, state:"fall", y:211});
+    let count = 0;
+    for (let seed = 1; seed <= 100; seed++)
+      if (bot(level,seed,0)(g,0) === K.down) count++;
+    return count;
+  });
+  assert.ok(counts.every((n,i) => !i || n > counts[i-1]), counts.join());
+  assert.ok(counts[2] >= 50 && counts[3] >= 70, counts.join());
+});

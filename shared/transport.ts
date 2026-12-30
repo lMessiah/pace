@@ -3,8 +3,8 @@ import { K, type Game } from "./api";
 
 // Protocol 19 replaces boss platform state with deterministic teleport state
 // and adds authoritative Grandmaster combo-finish effects.
-export const protocol = 24;
-export const buildId = "pace-1.4.0-mixed-escape";
+export const protocol = 28;
+export const buildId = "pace-1.5.0-blade-low";
 const validMask = Object.values(K).reduce((a, b) => a | b, 0);
 export const rollbackWindow = 8;
 

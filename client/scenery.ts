@@ -1,7 +1,7 @@
 import { isKarasu } from "../shared/sim";
 import { box, line, disc, ink, gold, light, type C } from "./pixel";
 import { platforms } from "../shared/stage";
-import { boatStage, stageWidth, zenCourtyardStage, zenGardenStage } from "../shared/stage";
+import { clockStage, boatStage, stageWidth, zenCourtyardStage, zenGardenStage } from "../shared/stage";
 import type { Game } from "../shared/api";
 const { floor, round: r, min, max, cos, sin, abs } = Math;
 function seed(value: number) {
@@ -319,7 +319,7 @@ function foliage(
   }
 }
 function build(id: number) {
-  if (id === zenGardenStage || id === zenCourtyardStage) return buildZenGarden();
+  if (id === zenGardenStage || id === zenCourtyardStage || id === clockStage) return buildZenGarden();
   const world = stageWidth(id), rand = seed(7264 + id * 8),
     art = {
       sky: canvas(world),
@@ -488,11 +488,6 @@ function build(id: number) {
     box(c,"#4a3441",147,124,186,8); box(c,"#cd9866",154,126,171,3);
     for(let j=0;j<9;j++) line(c,"#9a775e",156+j*20,129,169+j*18,177,1);
     line(c,"#6a5360",145,121,337,121,2);
-  } else if (id === 12) {
-    // Lantern Current: an original night shrine above a ceremonial lift course.
-    for(let x=35;x<460;x+=84){box(c,"#53334d",x,73,5,159);box(c,"#b45959",x+2,73,2,157);for(let y=102;y<225;y+=39)lamp(c,x+19,y);}
-    for(let j=0;j<7;j++){const y=203-j*19;line(c,"#6e5169",0,y,480,y,1);for(let x=16+(j%2)*29;x<480;x+=62){box(c,"#412b45",x,y+2,15,12);box(c,"#e78654",x+2,y+3,11,8);box(c,"#ffe7a4",x+5,y+4,4,6);}}
-    house(c,id,240,228,64,23,3);
   } else if (id === 13) {
     // Bamboo Switchback: dense grove foliage kept behind clear fighting lanes.
     for(let side=0;side<2;side++){const base=side?260:14;for(let j=0;j<9;j++){const x=base+j*24+rand(12),h=79+rand(115);box(c,"#253b35",x,231-h,5,h);box(c,j%2?"#64845b":"#82a06c",x+1,231-h,2,h);for(let y=231-h+18;y<221;y+=27){box(c,"#c2d398",x-2,y,9,2);for(const d of [-1,1])line(c,"#617d5a",x+2,y,x+d*(16+rand(15)),y-9-rand(13),2);}}}
@@ -693,7 +688,8 @@ function buildZenGarden(): StageArt {
 }
 export type Camera = { x: number; y: number; zoom: number };
 export function terrain(c: C, id: number, v: Camera, t: number, night = false) {
-  if (id === zenGardenStage || id === zenCourtyardStage) {
+  if (id === 12) id = 15; // Stillwater retains its original palette slot.
+  if (id === zenGardenStage || id === zenCourtyardStage || id === clockStage) {
     const art = (cache[id] ??= build(id));
     box(c, "#8a9eaa", 0, 0, 480, 270);
     c.drawImage(art.sky.canvas, 0, 0); c.drawImage(art.view.canvas, 0, 0);
@@ -752,6 +748,7 @@ export function surface(
   night = false,
   fighters?: Game["p"],
 ) {
+  if (id === 12) id = 15;
   const drawGalePlatforms = () => {
     for (const platform of layout) {
       if (platform.owner === undefined) continue;
@@ -764,7 +761,7 @@ export function surface(
       for (let k = 5; k < w - 3; k += 10) box(c, black ? "#33333c" : "#0b8d5b", x + k, y + 2, 3, 3);
     }
   };
-  if (id === zenGardenStage || id === zenCourtyardStage) {
+  if (id === zenGardenStage || id === zenCourtyardStage || id === clockStage) {
     const art = (cache[id] ??= build(id));
     c.drawImage(art.ground.canvas, 0, 0);
     if (night) {
@@ -780,7 +777,7 @@ export function surface(
       const x = 47 + ((time * .025 + j * 29) % 42), y = 202 + j * 7;
       line(c, "#d5e0c4", x, y, x + 13, y, 1);
     }
-    if (id === zenCourtyardStage) {
+    if (id === zenCourtyardStage || id === clockStage) {
       for (const platform of layout.slice(1).filter((p) => p.owner === undefined)) {
         const { x, y, w } = platform;
         box(c, "#28232b", x - 2, y + 1, w + 4, 7);
@@ -805,6 +802,15 @@ export function surface(
       );
     }
   c.drawImage(cache[id].ground.canvas, 0, 0);
+  if (id === 13) {
+    for (const x of [78, 93, 220, 253, 381, 396]) {
+      box(c, "#254439", x, 161, 7, 70);
+      box(c, "#77994e", x + 1, 161, 4, 70);
+      box(c, "#bcc974", x + 2, 161, 1, 70);
+      for (let y = 169; y < 230; y += 18) box(c, "#adb762", x - 1, y, 9, 2);
+      line(c, "#607740", x + 3, 188, x + (x < 240 ? 25 : -19), 162, 4);
+    }
+  }
   for (let i = id === boatStage ? 0 : 1; i < layout.length; i++) {
     const { x, y, w } = layout[i];
     box(c, ink, x - 1, y, w + 2, 7);

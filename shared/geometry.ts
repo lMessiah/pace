@@ -102,7 +102,7 @@ export function stance(f:Fighter){
  const gale=(f.id===7||f.id===9)&&s==="dash"&&f.move==="gale"
  const dip=gale?5:f.duck?9:s==="land"||s==="tech"?Math.min(7,f.left*2):0
  const lean=gale?9:s==="dash"||s==="run"?4:s==="crouch"?2:s==="hit"?-3:s==="attack"?Math.round(f.face*(f.blade.hand.x-f.x)*.3):0
- const spin=s==="hit"&&!f.renLauncher&&f.power>=3.8&&f.platform<0?Math.floor(f.t/5)%4:0
+ const spin=s==="hit"&&!f.bladeLauncher&&f.power>=3.8&&f.platform<0?Math.floor(f.t/5)%4:0
  return {dip,lean,spin}
 }
 export function hurt(f:Fighter):Circle[]{

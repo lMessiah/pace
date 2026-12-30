@@ -57,5 +57,17 @@ test("King of the Hill ignores knockout rounds and awards only uncontested cente
   step(g,0,0);assert.equal(g.hillPoints[0],1);
   g.p[1].x=240;step(g,0,0);assert.equal(g.hillPoints[0],1);assert.equal(g.hillPoints[1],0);
   g.hillPoints[0]=1799;g.p[1].x=300;step(g,0,0);
-  assert.equal(g.phase,"over");assert.equal(g.winner,0);
+  assert.equal(g.phase,"end");assert.equal(g.winner,0);assert.equal(g.wins[0],1);
+});
+
+test("best of five carries the selected format through three round wins", () => {
+  const g = create(0, 1, false, 1, 5);
+  for (let win = 1; win <= 3; win++) {
+    g.phase = "fight";
+    g.p[1].hp = 0;
+    step(g, 0, 0);
+    for (let n = 0; n < 300 && String(g.phase) === "end"; n++) step(g, 0, 0);
+    assert.deepEqual(g.wins, [win, 0]);
+    assert.equal(g.phase, win === 3 ? "over" : "intro");
+  }
 });

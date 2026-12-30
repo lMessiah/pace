@@ -26,7 +26,9 @@ export type Fighter = Point & {
   wallLows?: number;
   loopPressure?: number;
   consecutiveLows?: number;
-  renLauncher?: boolean;
+  bladeLauncher?: "up" | "low";
+  groundedCancel?: boolean;
+  galeLaunch?: boolean;
   flick?: number;
   platform: number;
   jumps: number;
