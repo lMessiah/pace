@@ -461,6 +461,24 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     c.rotate(-Math.PI * .5 * spin);
     c.translate(0, 15);
   }
+  if (id === 6) {
+    for (const side of [-1, 1]) {
+      c.save();
+      c.scale(side, 1);
+      for (let j = 3; j >= 0; j--) {
+        const x = 15 - j;
+        const y = -22 + j * 5 + bob;
+        const joint = 10;
+        line(c, ink, 2, -16 + bob, joint, y + 5, 6);
+        line(c, ink, joint, y + 5, x, y, 5);
+        const shade = j % 2 ? p[2] : p[3];
+        line(c, shade, 3, -16 + bob, joint, y + 5, 4);
+        line(c, shade, joint, y + 5, x, y, 3);
+        line(c, light, joint, y + 4, x, y - 1, 1);
+      }
+      c.restore();
+    }
+  }
   // Trailing ties, a ribbon for Rei, knotted headband for Aki, torn mantle for Ren.
   const lift = fast || leanBack ? -1 : s === "rise" ? 1 : 0;
   for (let k = 0; k < (id === 1 ? 2 : 1); k++) {

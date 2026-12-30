@@ -24,17 +24,17 @@ All nine share baseline HP, hitboxes, frame data, acceleration, physics, sword, 
 | Wind | Tsubame · The Swallow | Tailwind: +6% movement and responsiveness | One additional aerial jump | Cannot shield in the air; tech input remains usable |
 | Wind | Kaze · The Gale | Tailwind: +6% movement and responsiveness | Gale Force: armored dash that launches opponents | −20% shield durability; +30% shieldstun received |
 | Wind | Nami · The Current | Tailwind: +6% movement and responsiveness | +20% horizontal air drift | +20% shieldstun received when struck on shield |
-| Mountain | Daigo · The Anchor | Immovable: −90% shield pushback for both fighters | +25% DI directional authority | −10% outgoing attack knockback |
+| Mountain | Daigo · The Anchor | Immovable: −90% shield pushback for both fighters | 50% DI and slight hitstun drift | +10% tilt endlag |
 | Mountain | Iwa · The Boulder | Immovable: −90% shield pushback for both fighters | −40% shieldstun received when shield is struck | −15% jump height |
 | Mountain | Aki · The Sentinel | Immovable: −90% shield pushback for both fighters | +30% shield durability | −15% shieldstun inflicted |
 
-Iwa's jump velocity is scaled by the square root of the height ratio, so the resulting apex is actually 15% lower with unchanged gravity. Shieldstun effects change only shieldstun frames. Daigo changes the direction blend, not launch magnitude. Kaze's and Aki's shield meters scale with their durability. Tsubame's grounded shield, air dash and surface tech are unaffected by the air-shield restriction.
+Iwa's jump velocity is scaled by the square root of the height ratio, so the resulting apex is actually 15% lower with unchanged gravity. Shieldstun effects change only shieldstun frames. Daigo and Karasu have 50% DI and can steer 0.08 units per frame during airborne hitstun while remaining vulnerable. Kaze's and Aki's shield meters scale with their durability. Tsubame's grounded shield, air dash and surface tech are unaffected by the air-shield restriction.
 
 Four palettes per fighter are cosmetic. Equivalent hurtboxes are shared. Settings > Schools & Fighters renders the same definitions used by the simulation.
 
 ## DI and defense
 
-The defender's last hitstop input blends with the natural launch vector. Baseline weighting is 65% natural and 35% normalized input. Daigo raises input authority to 43.75%. The resulting vector is normalized once and receives the original move launch magnitude, so DI cannot erase knockback. Gravity and horizontal decay continue after hitstop. Hitstun is a whole-frame countdown, rounded up at state entry, so interpolated blade damage cannot strand a fighter below zero.
+The defender's last hitstop input blends with the natural launch vector. Baseline weighting is 65% natural and 35% normalized input. The resulting vector is normalized once and receives the original move launch magnitude, so DI cannot erase knockback. Gravity and horizontal decay continue after hitstop. Hitstun is a whole-frame countdown, rounded up at state entry, so interpolated blade damage cannot strand a fighter below zero.
 
 Shield blocks grounded and aerial sword strikes if the attack meets shield coverage. Durability, shieldstun and pushback depend on contact. Down slash costs twice its usual shield durability. Shield regenerates after release; a break temporarily disables guard and slows ground movement. Shield can be left with a dash or jump. A fresh shield edge close to impact can tech a wall or platform; holding it early does not tech.
 
@@ -64,7 +64,7 @@ Gale Force starts 2f after activation; its active and one-hit armor window is fr
 
 ## Karasu's inherited combat
 
-Karasu is boss-only simulation ID 9, not a standard playable fighter. His blade is uniformly 1.20× (the current Rei maximum tip multiplier), so contact location does not change his own power. His inherited First Blood affects only the first unshielded hit of a combo. His combined shieldstun inflicted is Kaede's 1.20×; received shieldstun is Iwa's 0.60× because Aki's shieldstun weakness is not inherited. He has Aki's 130 maximum shield, 1.06× Tailwind factors, 1.272× air drift, Daigo's 43.75% DI input weight, three total jumps and Gale Force. Mountain's 0.10× block pushback applies as usual.
+Karasu is boss-only simulation ID 9, not a standard playable fighter. His blade is uniformly 1.20× (the current Rei maximum tip multiplier), so contact location does not change his own power. His inherited First Blood affects only the first unshielded hit of a combo. His combined shieldstun inflicted is Kaede's 1.20×; received shieldstun is Iwa's 0.60× because Aki's shieldstun weakness is not inherited. He has Aki's 130 maximum shield, 1.06× Tailwind factors, 1.272× air drift, Daigo's 50% DI, three total jumps and Gale Force. Mountain's 0.10× block pushback applies as usual.
 
 The live Aki config grants +30% shield durability and does not currently define a regeneration modifier. Karasu inherits that configured strength; no regeneration statistic was fabricated. Karasu has no other individual weaknesses. His aura and entrance are renderer-only. Challenge the Master is noncompetitive and leaves Standard mechanics untouched.
 

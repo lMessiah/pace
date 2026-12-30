@@ -459,6 +459,16 @@ input[type="checkbox"] {
 .maps button.active:disabled {
   opacity: 1;
 }
+.randomMap {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(135deg, #253a50, #462e46);
+  color: var(--gold);
+  font-size: 24px;
+  font-weight: bold;
+  margin-bottom: 3px;
+}
 .maps canvas {
   width: 100%;
   margin-bottom: 3px;

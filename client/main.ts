@@ -456,17 +456,17 @@ function exactEffect(kind: string, amount: number, strength: boolean) {
     shieldstunInflicted: (n) => `${n}% shieldstun inflicted`, groundDash: (n) => `${n}% ground dash speed`,
     extraAirJump: () => "one extra aerial jump", noAirShield: () => "cannot shield in the air",
     airDrift: (n) => `${n}% horizontal air drift`, airAcceleration: (n) => `${n}% horizontal aerial acceleration`, groundAcceleration: (n) => `${n}% horizontal ground acceleration`,
-    directionalInfluence: (n) => `${n}% DI authority`, outgoingKnockback: (n) => `${n}% outgoing knockback`,
+    directionalInfluence: (n) => `${n}% DI · slight hitstun drift`, tiltRecovery: (n) => `+${n}% tilt endlag`,
     shieldstunReceived: (n) => `${n}% ${strength ? "less" : "more"} shieldstun received`, jumpHeight: (n) => `${n}% jump height`,
-    crouchCancel: () => "Fudō · Crouch to halve aerial damage and counter after hitstop. Rei’s strong tip and Ren’s strong hilt still cause half stun and knockback. Ground attacks bypass Fudō.",
+    crouchCancel: () => "Fudō · Crouch to halve aerial damage and counter.",
     shieldDurability: (n) => `${n}% shield durability`,
     galeForce: () => `armored dash that launches opponents · press Shield as the dash starts or just after`,
     fragileGuard: () => "20% less shield durability · 30% more shieldstun received",
   };
-  return kind === "fragileGuard" ? text[kind](pct) : `${sign} ${text[kind]?.(pct) ?? kind}`;
+  return ["directionalInfluence", "tiltRecovery", "fragileGuard"].includes(kind) ? text[kind](pct) : `${sign} ${text[kind]?.(pct) ?? kind}`;
 }
 function karasuControls() {
-  return `<p><b>Fudō</b> · Hold Down on the ground to halve damage and counter after hitstop. Rei’s strong tip and Ren’s strong hilt still cause half stun and knockback.</p><p><b>Gale Force</b> · Press Shield as you dash.</p><p><b>Teleport</b> · On the ground or in midair, hold Shield (<kbd>${key(6)}</kbd>) and tap Attack (<kbd>${key(5)}</kbd>) to teleport to a random spot.</p><p><b>Rising combo</b> · When the black seal appears, tap Attack (<kbd>${key(5)}</kbd>) 1–3 times for one rising hit per tap. The third hit spikes your rival straight down and teleports you away.</p>`;
+  return `<p><b>Fudō</b> · Crouch to halve aerial damage and counter.</p><p><b>Gale Force</b> · Press Shield as you dash.</p><p><b>Teleport</b> · On the ground or in midair, hold Shield (<kbd>${key(6)}</kbd>) and tap Attack (<kbd>${key(5)}</kbd>) to teleport to a random spot.</p><p><b>Rising combo</b> · When the black seal appears, tap Attack (<kbd>${key(5)}</kbd>) 1–3 times for one rising hit per tap. The third hit spikes your rival straight down and teleports you away.</p>`;
 }
 function selectedFighterSummary(id: number, activeRules=matchRules) {
   if (id === karasuId) return `<details class="masterSummary">
@@ -490,7 +490,7 @@ function schoolsGuide() {
     }).join("")}</section>`;
   }).join("");
   const master=fighterStats(karasuId);
-  popup("Schools & Fighters", `<p class="schoolBaseline">All nine share HP, sword, frame data, hurtboxes, and baseline movement. Each also carries one school passive, one strength, and one weakness.</p><div class="schoolGrid">${columns}</div><div class="bladeDiagram"><b>Blade contact</b><span>HILT · 0–35%</span><i></i><span>35–75% · MIDDLE</span><i></i><span>75–100% · TIP</span></div><details class="schoolFrame"><summary>Exact passives and frame data</summary><p>${schoolPassives.blade.name}: +10% damage to the first unshielded hit of each combo; no extra launch or hitstun.</p><p>${schoolPassives.wind.detail}</p><p>${schoolPassives.mountain.detail}</p><p>Kaze · Gale Force: startup ${rules.galeForce.startup}; active and armored ${rules.galeForce.activeFirst}–${rules.galeForce.activeLast}; ${rules.galeForce.damage} damage; ${rules.galeForce.hitstun} hitstun; ${rules.galeForce.whiffRecovery}f whiff recovery. On hit it refreshes his aerial dash. Fragile Guard is −20% maximum shield and +30% shieldstun received. On shield, defender and attacker shieldstun modifiers multiply.</p><hr><p><b>Karasu Tengu · Dojo Grandmaster.</b> Uniform ×${bladeMultiplier(karasuId,1).toFixed(2)} blade strength, First Blood, Tailwind, Immovable, ${master.jumps+1} total jumps, Gale Force, ${Math.round(master.airDrift*100)}% air drift, ${Math.round(master.di*100)}% DI input weight, ${master.shieldMax} shield and ${Math.round((1-master.shieldstunReceived)*100)}% less shieldstun received. He inflicts 20% more shieldstun.</p>${karasuControls()}</details><div class="row">${btn("practiceSelected", "Train with " + (selected === karasuId ? "Karasu" : roster[selected].name), "primary")}</div>`, "Settings");
+  popup("Schools & Fighters", `<p class="schoolBaseline">All nine share HP, sword, base frame data, hurtboxes, and baseline movement. Each also carries one school passive, one strength, and one weakness.</p><div class="schoolGrid">${columns}</div><div class="bladeDiagram"><b>Blade contact</b><span>HILT · 0–35%</span><i></i><span>35–75% · MIDDLE</span><i></i><span>75–100% · TIP</span></div><details class="schoolFrame"><summary>Exact passives and frame data</summary><p>${schoolPassives.blade.name}: +10% damage to the first unshielded hit of each combo; no extra launch or hitstun.</p><p>${schoolPassives.wind.detail}</p><p>${schoolPassives.mountain.detail}</p><p>Kaze · Gale Force: startup ${rules.galeForce.startup}; active and armored ${rules.galeForce.activeFirst}–${rules.galeForce.activeLast}; ${rules.galeForce.damage} damage; ${rules.galeForce.hitstun} hitstun; ${rules.galeForce.whiffRecovery}f whiff recovery. On hit it refreshes his aerial dash. Fragile Guard is −20% maximum shield and +30% shieldstun received. On shield, defender and attacker shieldstun modifiers multiply.</p><hr><p><b>Karasu Tengu · Dojo Grandmaster.</b> Uniform ×${bladeMultiplier(karasuId,1).toFixed(2)} blade strength, First Blood, Tailwind, Immovable, ${master.jumps+1} total jumps, Gale Force, ${Math.round(master.airDrift*100)}% air drift, ${Math.round(master.di*100)}% DI input weight, ${master.shieldMax} shield and ${Math.round((1-master.shieldstunReceived)*100)}% less shieldstun received. He inflicts 20% more shieldstun.</p>${karasuControls()}</details><div class="row">${btn("practiceSelected", "Train with " + (selected === karasuId ? "Karasu" : roster[selected].name), "primary")}</div>`, "Settings");
   modal.querySelectorAll<HTMLCanvasElement>("canvas[data-school]").forEach((el) => {
     const id = el.dataset.school as keyof typeof schools;
     schoolEmblem(el.getContext("2d")!, id, schools[id].accent);
@@ -507,8 +507,8 @@ function guide() {
 <p><b>Three schools.</b> Blade fighters gain 10% damage on the first unshielded hit of each combo. Their up and down tilts launch straight up. After down tilt, jump and attack without a direction for neutral air. Wind gains 6% movement speed, acceleration, dashes, and turnaround. A Mountain block cuts pushback for both fighters by 90%.</p>
 <p><b>Kaze · Gale Force.</b> Press Shield as a ground or air dash starts, or during its first seven frames, to activate it. Attack remains a normal sword input. Frames 3–12 are armored; a hit launches upward and refreshes his aerial dash. A blocked bash ends immediately and gives the defender about 5 frames. Fragile Guard has 20% less shield and receives 30% more shieldstun.</p>
 <p><b>Karasu Tengu.</b> Complete every Tutorial lesson to unlock him as a CPU rival and Training dummy. He carries every school passive and fighter strength, with none of the individual weaknesses. The final Dojo trial opens after all 23 earlier clears. Challenge the Master is noncompetitive.</p>${karasuControls()}
-<p><b>${key(6)}</b> Dash from guard to escape immediately. Hold to guard on the ground or in the air, you keep falling while shielded. Release to recharge. A broken shield leaves you stunned for 60 frames. For the first 20, hits cannot launch or KO you. Tap just before hitting a surface to recover faster.</p>
-<p>Steer during impact freeze to bend your launch. DI now supplies 35% of the launch vector (Daigo 43.75%); avoid the first hit, and tech a wall or platform with a fresh Shield press.</p></div>`,
+<p><b>${key(6)}</b> Dash from guard to escape immediately. Hold to guard. Release to recharge. A broken shield leaves you stunned for 60 frames. For the first 20, hits cannot launch or KO you. Tap just before hitting a surface to recover faster.</p>
+<p>Steer during impact freeze to bend your launch. DI supplies 35% of the launch direction (50% for Daigo and Karasu). Tap Shield just before impact to tech a wall or platform.</p></div>`,
     "Settings",
   );
 }
@@ -522,13 +522,14 @@ function rulesSummary(r: MatchRules) {
     case "mirror": return "Both players use the same fighter";
     case "king-of-the-hill": return "Hold the center uncontested for 30 seconds. Knockouts reset health.";
     case "classic": return "No aerial jumps or air dashes";
-    case "random-duel": return "Random fighters, costumes and stage";
+    case "random-duel": return "Random fighters and costumes";
     default: return "";
   }
 }
 function customRulesPanel(r:MatchRules,disabled=false){
   return `<div class="customRules"><label>P1 HP<input type="number" id="ruleHp0" min="1" max="999" value="${r.hp[0]}" ${disabled?"disabled":""}></label><label>P2 HP<input type="number" id="ruleHp1" min="1" max="999" value="${r.hp[1]}" ${disabled?"disabled":""}></label><label>Timer (seconds; 0 = none)<input type="number" id="ruleTimer" min="0" max="360" value="${Math.round(r.timer/60)}" ${disabled?"disabled":""}></label><label>Format<select id="ruleBestOf" ${disabled?"disabled":""}>${options(["Best of 1","Best of 3","Best of 5"],r.bestOf===1?0:r.bestOf===5?2:1)}</select></label>${toggle("ruleShield","Shielding",r.shield,disabled)}${toggle("ruleAirShield","Air shielding",r.airShield,disabled)}${toggle("ruleJumps","Aerial jumps",r.aerialJumps,disabled)}${toggle("ruleAirDash","Aerial dash",r.airDashing,disabled)}<label>Damage ×<input type="number" id="ruleDamage" min="0.25" max="3" step="0.05" value="${r.damage}" ${disabled?"disabled":""}></label><label>Knockback ×<input type="number" id="ruleKnockback" min="0.25" max="3" step="0.05" value="${r.knockback}" ${disabled?"disabled":""}></label>${toggle("ruleRandomFighters","Random fighters",r.randomFighters,disabled)}${toggle("ruleRandomStage","Random stage",r.randomStage,disabled)}${btn("standardRules","Reset to Standard")}</div>`;
 }
+const stagePreviews: HTMLCanvasElement[] = [];
 function lobby() {
   close();
   $("tenguCoach")?.remove();
@@ -556,8 +557,8 @@ function lobby() {
          enemy,
        )}${tokiAvailable ? `<option value="10" ${enemy===tokiId?"selected":""}>Toki · The Brat</option>` : ""}</select></label>${mode === "cpu" ? `<label>Match <select id="bestOf">${options(["Best of 1", "Best of 3", "Best of 5"], pref.bestOf===1?0:pref.bestOf===5?2:1)}</select></label><select aria-label="CPU difficulty" id="level">${options(levels, pref.level)}</select>` : ""}</div>`
  }
- ${rulesPanel}<div class="costumePick">V · Costume ${pref.costume + 1}/4</div><div class="schoolSelect">${schoolOrder.map(({ id, fighters }) => `<section class="schoolSelectColumn" style="--school:${schools[id].accent}"><header><canvas width="22" height="22" data-school="${id}"></canvas>${schools[id].name.replace("School of the ", "")}</header>${fighters.map((i) => {const r=roster[i];return btn("pick" + i, `<span class="selectPortrait"><canvas width="32" height="32" data-portrait="${i}"></canvas><canvas width="12" height="12" data-school="${r.school}"></canvas></span><em>${r.name}</em><small>${r.title}</small><b>${i === selected ? "YOU " : ""}${other === i && (!n || n.connected[1 - n.i]) ? "RIVAL" : ""}</b>`, selected === i ? "active" : "")}).join("")}</section>`).join("")}</div>${activeRules.preset==="challenge-master"?btn("pick9", "Karasu Tengu", selected===karasuId?"active":""):""}${selectedFighterSummary(selected,activeRules)}
- <div class="maps">${stages.map((s, i) => btn("stage" + i, `<canvas width="240" height="135"></canvas>${s}`, i === show ? "active" : "")).join("")}</div>
+ ${rulesPanel}<div class="costumePick">B · Fighter &nbsp; V · Costume ${pref.costume + 1}/4 &nbsp; Enter · ${n ? "Ready" : "Start"}</div><div class="schoolSelect">${schoolOrder.map(({ id, fighters }) => `<section class="schoolSelectColumn" style="--school:${schools[id].accent}"><header><canvas width="22" height="22" data-school="${id}"></canvas>${schools[id].name.replace("School of the ", "")}</header>${fighters.map((i) => {const r=roster[i];return btn("pick" + i, `<span class="selectPortrait"><canvas width="32" height="32" data-portrait="${i}"></canvas><canvas width="12" height="12" data-school="${r.school}"></canvas></span><em>${r.name}</em><small>${r.title}</small><b>${i === selected ? "YOU " : ""}${other === i && (!n || n.connected[1 - n.i]) ? "RIVAL" : ""}</b>`, selected === i ? "active" : "")}).join("")}</section>`).join("")}</div>${activeRules.preset==="challenge-master"?btn("pick9", "Karasu Tengu", selected===karasuId?"active":""):""}${selectedFighterSummary(selected,activeRules)}
+ <div class="maps">${stages.map((s, i) => btn("stage" + i, `<canvas width="240" height="135"></canvas>${s}`, !activeRules.randomStage && i === show ? "active" : "")).join("")}${btn("stageRandom", '<span class="randomMap">?</span>Random each round', activeRules.randomStage ? "active" : "")}</div>
  <div class="row">${btn("home", "Back")}${btn("start", n ? (n.ready[n.i] ? "Locked in" : "Ready") : mode === "cpu" ? "Start match" : "Start training", "primary")}</div>`;
   if (n?.ready[n.i]) {
     ui.querySelectorAll<HTMLButtonElement>('[data-action^="pick"], [data-action="start"]').forEach(button => button.disabled = true);
@@ -567,8 +568,15 @@ function lobby() {
   });
   ui.querySelectorAll<HTMLCanvasElement>("canvas[data-school]").forEach((el) => { const id = el.dataset.school as keyof typeof schools; schoolEmblem(el.getContext("2d")!, id, schools[id].accent); });
   ui.querySelectorAll<HTMLCanvasElement>(".maps canvas").forEach((el, i) => {
-    thumbnail(el.getContext("2d")!, i);
-    if (n?.i) el.closest("button")!.disabled = true;
+    if (!stagePreviews[i]) {
+      const preview = el.cloneNode() as HTMLCanvasElement;
+      thumbnail(preview.getContext("2d")!, i);
+      stagePreviews[i] = preview;
+    }
+    el.getContext("2d")!.drawImage(stagePreviews[i], 0, 0);
+  });
+  ui.querySelectorAll<HTMLButtonElement>(".maps button").forEach(button => {
+    button.disabled = !!n?.i || !!n?.ready[n.i];
   });
 }
 function effects(g: Game, tick = g.tick) {
@@ -607,6 +615,7 @@ function room(code = "") {
   );
   lobby();
 }
+const newStageSeed = () => 1 + Math.floor(Math.random() * 0x7ffffff0);
 function play() {
   if(mode==="cpu"&&matchRules.preset==="challenge-master"&&(selected===karasuId)===(enemy===karasuId))return notice("Choose one Karasu and one ordinary fighter");
   $("tenguCoach")?.remove();
@@ -621,6 +630,7 @@ function play() {
   const cpuSeed = enemy !== karasuId && pref.level >= 2
     ? Math.floor(Math.random() * 0x100000000) : ++seed;
   ai = enemy === tokiId ? clockOpponent(cpuSeed) : enemy === karasuId ? grandmaster(cpuSeed) : bot(pref.level, cpuSeed);
+  if (!net && matchRules.randomStage) matchRules = {...matchRules, seed: newStageSeed()};
   game = net?.game || create(selected, enemy, mode === "training", arena, matchRules.bestOf, [pref.costume, (pref.costume + 1) % 4], undefined, matchRules);
   if (!game.training && game.p[1-(net?.i ?? 0)].id === karasuId)
     $("frame").insertAdjacentHTML("beforeend",`<aside class="tenguCoach" id="tenguCoach">${tenguFace(pref.motion)}<p>Show me what you know.</p></aside>`);
@@ -654,7 +664,7 @@ function menu() {
       (mode === "tutorial" ? btn("tutorialRestart", "Restart lesson") + btn("tutorialCourse", "Lesson list") : "") +
       btn("Settings", "Settings") +
       (net ? btn("connection", "Connection details") : "") +
-      (!net ? btn("lobby", "Change fighters") : "") +
+      (!net ? btn("lobby", "Change fighters · B") : "") +
       btn("home", net ? "Leave room" : "Main menu"),
   );
 }
@@ -725,8 +735,10 @@ async function action(a: string) {
   }
   if (a.startsWith("stage")) {
     if (!net?.i) {
-      arena = +a.slice(5);
-      net?.select(selected, false, arena, net.bestOf, pref.costume);
+      const randomStage = a === "stageRandom";
+      if (!randomStage) arena = +a.slice(5);
+      matchRules = {...matchRules, randomStage, seed: randomStage ? newStageSeed() : matchRules.seed};
+      net?.select(selected, false, arena, net.bestOf, pref.costume, matchRules);
       lobby();
     }
     return;
@@ -979,6 +991,23 @@ function mask(code: string) {
 window.addEventListener("pointerdown", unlock);
 window.onkeydown = (e) => {
   unlock();
+  const quickMenu = !modal.open && !e.altKey && !e.ctrlKey && !e.metaKey &&
+    !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement);
+  if (quickMenu && !game && ui.querySelector('[data-action="pick0"]') &&
+      !net?.ready[net.i] && ["KeyB", "Enter"].includes(e.code)) {
+    e.preventDefault();
+    if (e.repeat) return;
+    const count = roster.length + Number(matchRules.preset === "challenge-master");
+    const next = (selected + (e.shiftKey ? count - 1 : 1)) % count;
+    void action(e.code === "Enter" ? "start" : "pick" + next).catch(error);
+    return;
+  }
+  if (quickMenu && e.code === "KeyB" && game && (ended || (!net && index(e.code) < 0)) &&
+      (mode === "cpu" || mode === "training" || (net && ended))) {
+    e.preventDefault();
+    if (!e.repeat) { clear(); void action("lobby").catch(error); }
+    return;
+  }
   if (!game && mode && !net?.ready[net.i] && !modal.open && !e.repeat && e.code === "KeyV") {
     e.preventDefault();
     pref.costume = (pref.costume + 1) % 4;
@@ -1073,7 +1102,7 @@ function comboText(g: Game) {
 function matchReport(g: Game, names: string[]) {
   const safe = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]!);
   const n = [safe(names[0] || "Player 1"), safe(names[1] || "Player 2")];
-  return `<section class="matchSummary"><small>PACE · MATCH REPORT · BEST OF ${g.bestOf}</small><h2>${g.winner === (net?.i ?? 0) ? "Victory" : "Defeat"} · ${g.wins.join(" – ")}</h2><div class="matchTotals"><span>Neutral starts<b>${g.report.neutral[0]} – ${g.report.neutral[1]}</b></span><span>Best combo<b>${g.report.bestCombo[0]} / ${g.report.bestCombo[1]}</b></span></div><div class="roundReports">${g.report.rounds.map((r, i) => `<article><b>GAME ${i + 1}</b><span>${n[0]} <strong>${r.health[0]} HP</strong></span><span>${n[1]} <strong>${r.health[1]} HP</strong></span><small>${r.winner < 0 ? "Replay" : "Winner: " + n[r.winner]} · Neutral ${r.neutral.join("–")} · Best combo ${r.bestCombo.join("/")} · Damage ${r.damage.join("–")}</small></article>`).join("")}</div><div class="row">${btn("start", "Rematch · " + key(14), "primary") + btn("lobby", "Change fighters") + btn("home", "Main menu")}</div></section>`;
+  return `<section class="matchSummary"><small>PACE · MATCH REPORT · BEST OF ${g.bestOf}</small><h2>${g.winner === (net?.i ?? 0) ? "Victory" : "Defeat"} · ${g.wins.join(" – ")}</h2><div class="matchTotals"><span>Neutral starts<b>${g.report.neutral[0]} – ${g.report.neutral[1]}</b></span><span>Best combo<b>${g.report.bestCombo[0]} / ${g.report.bestCombo[1]}</b></span></div><div class="roundReports">${g.report.rounds.map((r, i) => `<article><b>GAME ${i + 1}</b><span>${n[0]} <strong>${r.health[0]} HP</strong></span><span>${n[1]} <strong>${r.health[1]} HP</strong></span><small>${r.winner < 0 ? "Replay" : "Winner: " + n[r.winner]} · Neutral ${r.neutral.join("–")} · Best combo ${r.bestCombo.join("/")} · Damage ${r.damage.join("–")}</small></article>`).join("")}</div><div class="row">${btn("start", "Rematch · " + key(14), "primary") + btn("lobby", "Change fighters · B") + btn("home", "Main menu")}</div></section>`;
 }
 function tick() {
   if (!game || (!net && game.phase === "over")) return;

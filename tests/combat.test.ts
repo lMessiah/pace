@@ -75,8 +75,8 @@ test("nine fighters have one configured strength and weakness and exact derived 
   assert.equal(roster[5].turnaround, 1.06);
   assert.equal(roster[4].airDrift, 1.272);
   assert.equal(roster[4].shieldstunReceived, 1.2);
-  assert.equal(roster[6].di, .4375);
-  assert.equal(roster[6].outgoingKnockback, .9);
+  assert.equal(roster[6].di, .5);
+  assert.equal(roster[6].outgoingKnockback, 1);
   assert.equal(roster[7].groundDash, 1.06);
   assert.equal(roster[7].shieldMax, 80);
   assert.equal(roster[8].shieldstunReceived, .6);
@@ -111,7 +111,7 @@ test("Karasu composes the current nine-fighter configuration once without enteri
   assert.equal(k.firstBlood,true);
   assert.equal(k.mountain,true);
   near(k.ground,1.06);near(k.groundDash,1.06);near(k.airDash,1.06);near(k.groundAcceleration,1.06);near(k.turnaround,1.06);
-  near(k.airDrift,1.272);near(k.di,.4375);near(k.shieldstunInflicted,1.2);near(k.shieldstunReceived,.6);
+  near(k.airDrift,1.272);near(k.di,.5);near(k.shieldstunInflicted,1.2);near(k.shieldstunReceived,.6);
   assert.equal(k.jumps,2);assert.equal(k.airShield,true);assert.equal(k.shieldMax,130);
   near(bladeMultiplier(9,0),1.2);near(bladeMultiplier(9,.5),1.2);near(bladeMultiplier(9,1),1.2);
   assert.equal(hasGaleForce(9),true);
@@ -1544,5 +1544,40 @@ test("alternating jabs and lows cannot restart the escape count", () => {
       assert.ok(a.flick);
       assert.equal(b.loopPressure, undefined);
     }
+  }
+});
+
+test("only Daigo's three tilts gain rounded 10% recovery", () => {
+  for (const id of [6, 9]) for (const direction of [0, R, U, D]) {
+    const g = duel(150, id), f = g.p[0];
+    if (id === 9) g.ruleset.preset = "challenge-master";
+    step(g, direction | A, 0);
+    const m = moves[f.move];
+    const extra = id === 6 && direction ? Math.round(m.recovery * .1) : 0;
+    assert.equal(f.left, m.startup + m.active + m.recovery + extra - 1);
+  }
+});
+
+test("Daigo and Karasu split launch direction evenly and drift slightly in hitstun", () => {
+  for (const id of [6, 9]) {
+    const g = duel(150, id), f = g.p[0];
+    Object.assign(f, {state:"hit", platform:-1, t:0, left:20, y:140, nx:1, ny:0, power:4, vx:4, vy:0});
+    g.stop = 1;
+    step(g, U, 0);
+    near(f.vx, Math.SQRT2 * 2);
+    near(f.vy, -Math.SQRT2 * 2);
+    const neutral = structuredClone(g);
+    step(neutral, 0, 0);
+    step(g, L | D, 0);
+    near(f.x - neutral.p[0].x, -.08 / Math.SQRT2);
+    near(f.y - neutral.p[0].y, .08 / Math.SQRT2);
+    assert.equal(f.state, "hit");
+    assert.equal(f.invuln, 0);
+    assert.equal(f.left, neutral.p[0].left);
+    Object.assign(f, {t:0, vx:4, vy:0});
+    g.stop = 1;
+    step(g, L, 0);
+    near(f.vx, 4);
+    near(f.vy, 0);
   }
 });

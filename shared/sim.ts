@@ -16,7 +16,7 @@ export type SchoolId = "blade" | "wind" | "mountain";
 export type FighterEffectKind =
   | "bladeTip" | "bladeHilt" | "shieldstunInflicted" | "groundDash"
   | "extraAirJump" | "noAirShield" | "airDrift" | "airAcceleration" | "groundAcceleration"
-  | "directionalInfluence" | "outgoingKnockback" | "shieldstunReceived"
+  | "directionalInfluence" | "tiltRecovery" | "shieldstunReceived"
   | "jumpHeight" | "crouchCancel" | "shieldDurability" | "galeForce" | "fragileGuard";
 export type FighterEffect = { kind: FighterEffectKind; amount: number };
 export type FighterDefinition = {
@@ -54,7 +54,7 @@ export const fighterConfig: FighterDefinition[] = [
   { name: "Kaede", title: "The Assault", school: "blade", strength: { kind: "shieldstunInflicted", amount: 0.2 }, weakness: { kind: "groundDash", amount: 0.15 } },
   { name: "Nami", title: "The Current", school: "wind", strength: { kind: "airDrift", amount: 0.2 }, weakness: { kind: "shieldstunReceived", amount: 0.2 } },
   { name: "Tsubame", title: "The Swallow", school: "wind", strength: { kind: "extraAirJump", amount: 1 }, weakness: { kind: "noAirShield", amount: 1 } },
-  { name: "Daigo", title: "The Anchor", school: "mountain", strength: { kind: "directionalInfluence", amount: 0.25 }, weakness: { kind: "outgoingKnockback", amount: 0.1 } },
+  { name: "Daigo", title: "The Anchor", school: "mountain", strength: { kind: "directionalInfluence", amount: .5 }, weakness: { kind: "tiltRecovery", amount: 0.1 } },
   { name: "Kaze", title: "The Gale", school: "wind", strength: { kind: "galeForce", amount: 0 }, weakness: { kind: "fragileGuard", amount: 0.2 } },
   { name: "Iwa", title: "The Boulder", school: "mountain", strength: { kind: "shieldstunReceived", amount: 0.4 }, weakness: { kind: "jumpHeight", amount: 0.15 } },
 ];
@@ -90,8 +90,8 @@ export const roster = fighterConfig.map((fighter, id) => ({
   airShield: fighter.weakness.kind !== "noAirShield",
   airDrift: effectFactor(id, "airDrift") * (schoolPassives[fighter.school].id === "tailwind" ? schoolPassives.wind.airSpeed : 1),
   airAcceleration: effectFactor(id, "airAcceleration") * (schoolPassives[fighter.school].id === "tailwind" ? schoolPassives.wind.acceleration : 1),
-  di: 0.35 * effectFactor(id, "directionalInfluence"),
-  outgoingKnockback: effectFactor(id, "outgoingKnockback"),
+  di: fighter.strength.kind === "directionalInfluence" ? fighter.strength.amount : 0.35,
+  outgoingKnockback: 1,
   shieldstunInflicted: effectFactor(id, "shieldstunInflicted"),
   shieldstunReceived: fighter.weakness.kind === "fragileGuard" ? kazeGaleForce.shieldstunReceived : 1 - (fighter.strength.kind === "shieldstunReceived" ? fighter.strength.amount : 0) + (fighter.weakness.kind === "shieldstunReceived" ? fighter.weakness.amount : 0),
   shieldMax: 100 * effectFactor(id, "shieldDurability"),
@@ -112,7 +112,7 @@ const karasu = {
   groundDash: schoolPassives.wind.groundDash, airDash: schoolPassives.wind.airDash,
   groundAcceleration: schoolPassives.wind.acceleration, turnaround: schoolPassives.wind.turnaround,
   jumps: 2, airShield: true, airDrift: schoolPassives.wind.airSpeed * 1.2,
-  airAcceleration: schoolPassives.wind.acceleration, di: 0.35 * 1.25,
+  airAcceleration: schoolPassives.wind.acceleration, di: roster[6].di,
   outgoingKnockback: 1, shieldstunInflicted: 1.2,
   shieldstunReceived: 0.6, shieldMax: 130,
   firstBlood: true, mountain: true, jumpHeight: 1,
@@ -318,7 +318,11 @@ export function create(
   const randomIndex=(seed:number)=>randomRange(seed,roster.length);
   if (ruleset.randomFighters) { a = randomIndex(ruleset.seed); b = randomIndex(ruleset.seed + 1); }
   if (ruleset.preset === "mirror") b = a;
-  if (ruleset.randomStage) stage = randomRange(ruleset.seed + 3, stages.length);
+  if (ruleset.randomStage) {
+    // On subsequent rounds sample uniformly from every stage except the last.
+    const pick = randomRange(ruleset.seed + 3, stages.length - (previousReport ? 1 : 0));
+    stage = previousReport && pick >= stage ? pick + 1 : pick;
+  }
   if (ruleset.preset === "random-duel") costumes = [randomRange(ruleset.seed + 5, 4), randomRange(ruleset.seed + 7, 4)];
   bestOf = ruleset.bestOf;
   const report: MatchReport = previousReport
@@ -654,7 +658,10 @@ function strike(f: Fighter, name: string) {
   // Start the wind-up at the previous blade angle, including on jump and turnaround.
   const {tip,hand}=f.blade
   f.wind=Math.atan2(tip.y-hand.y,(tip.x-hand.x)*f.face)*180/Math.PI
-  state(f, "attack", m.startup + m.active + m.recovery);
+  const weakness = fighterStats(f.id).weakness;
+  const extra = weakness.kind === "tiltRecovery" && ["forward", "up", "low"].includes(name)
+    ? Math.max(1, Math.round(m.recovery * weakness.amount)) : 0;
+  state(f, "attack", m.startup + m.active + m.recovery + extra);
   f.move = name;
   f.tilt = vertical(f.aim);
   f.attack = 0;
@@ -955,8 +962,6 @@ function actions(g: Game, i: number) {
         launch(g, i, R.double, true);
       }
       if (g.ruleset.shield && g.ruleset.airShield && (f.prev & K.shield || f.bufferShield) && !f.broken && !f.guardExit && fighterStats(f.id).airShield) {
-        // Shielding in the air only stops horizontal control. Gravity and
-        // vertical momentum continue through the ordinary physics step.
         state(f, "shield");
         f.vx = f.bufferShield = 0;
       } else if (f.dash && f.platform < 0 && g.ruleset.airDashing && (!hasGaleForce(f.id) || f.airDashAvailable)) {
@@ -1095,7 +1100,11 @@ function physics(g: Game, i: number, old: Game["platforms"]) {
   const edge = bounds(g.stage);
   const x = f.x,
     y = f.y;
-  f.x = round(f.x + f.vx);
+  // Small positional adjustment during hitstun leaves launch velocity and stun intact.
+  const steer = f.state === "hit" && f.platform < 0 && fighterStats(f.id).di === .5;
+  const dx = steer ? horizontal(f.prev) : 0, dy = steer ? vertical(f.prev) : 0;
+  const drift = .08 / (Math.hypot(dx, dy) || 1);
+  f.x = round(f.x + f.vx + dx * drift);
   if (f.x <= edge.min || f.x >= edge.max) {
     f.x = Math.max(edge.min, Math.min(edge.max, f.x));
     if (f.vx) {
@@ -1131,7 +1140,7 @@ function physics(g: Game, i: number, old: Game["platforms"]) {
       f.vy = 0;
       f.fast = false;
     }
-    const next = round(y + (f.fast ? R.fast : f.vy));
+    const next = round(y + (f.fast ? R.fast : f.vy) + dy * drift);
     if (next < R.ceiling) {
       f.y = R.ceiling;
       f.vy = 0;
@@ -1218,7 +1227,13 @@ function direction(f: Fighter) {
   const weight = fighterStats(f.id).di * (f.galeLaunch ? 0.8 : 1);
   const vx = (1 - weight) * f.nx + weight * f.diX,
     vy = (1 - weight) * f.ny + weight * f.diY;
-  const k = f.power / Math.hypot(vx, vy);
+  // Equal and opposite inputs cancel at 50% DI. Keep the original launch in that case.
+  const magnitude = Math.hypot(vx, vy);
+  if (magnitude < 1e-8) {
+    f.platform = -1;
+    return;
+  }
+  const k = f.power / magnitude;
   f.vx = round(vx * k);
   f.vy = round(vy * k);
   f.platform = -1;

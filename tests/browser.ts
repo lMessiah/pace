@@ -305,9 +305,11 @@ try {
   await snap(p, "room");
   await act("pick0");
   await click(q, "pick2");
-  assert.equal(await p.locator(".maps button").count(), 15, "all original and new stages are selectable");
+  assert.equal(await p.locator(".maps button").count(), 16, "all original and new stages are selectable");
 
 
+  await act("stageRandom");
+  await q.waitForSelector("[data-action=stageRandom].active");
   await act("stage14");
   await q.waitForSelector("[data-action=stage14].active");
   await act("stage13");
@@ -368,6 +370,10 @@ try {
   await act("training");
   assert.equal(await p.locator(".schoolSelect button").count(), 9);
   await act("pick6");
+  await press("b");
+  await p.waitForSelector("[data-action=pick7].active");
+  await press("Shift+b");
+  await p.waitForSelector("[data-action=pick6].active");
   await press("v");
   assert.match(await p.locator(".costumePick").innerText(), /Costume 2\/4/);
   await act("stage8");

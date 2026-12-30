@@ -6,7 +6,7 @@ Roster order in saved accounts remains ID-based, while fighter select is arrange
 
 | Blade | Wind | Mountain |
 |---|---|---|
-| **Rei — The Tip** · tip +20%, air acceleration −20% | **Tsubame — The Swallow** · one extra aerial jump, no air shield | **Daigo — The Anchor** · DI authority +25%, outgoing knockback −10% |
+| **Rei — The Tip** · tip +20%, air acceleration −20% | **Tsubame — The Swallow** · one extra aerial jump, no air shield | **Daigo — The Anchor** · 50% DI, tilt endlag +10% |
 | **Ren — The Hilt** · hilt +20%, ground acceleration −20% | **Kaze — The Gale** · Gale Force, shield durability −20% | **Iwa — The Boulder** · 40% less shieldstun received, jump height −15% |
 | **Kaede — The Assault** · shieldstun inflicted +20%, max ground dash speed −15% | **Nami — The Current** · horizontal air drift +20%, shieldstun received +20% while blocking | **Aki — The Sentinel** · shield durability +30%, shieldstun inflicted −15% |
 
@@ -88,4 +88,4 @@ The local network suite binds a loopback server and may need the host's network-
 
 ## Karasu Tengu
 
-Karasu is a boss opponent, not one of the nine standard fighters. His effective stats are composed by `fighterStats(9)` from the live configuration: uniform 1.20× Rei-tip sword strength, First Blood, Tailwind, Immovable, Kaede's shieldstun, Tsubame's extra aerial jump, Gale Force, Nami's air drift, Daigo's DI, Iwa's reduced shieldstun received and Aki's shield durability. The current Aki strength is +30% maximum shield durability; it is not shield regeneration. Karasu has no fighter weaknesses. See `docs/COMBAT.md` for the values and `docs/MULTIPLAYER.md` for the noncompetitive room ruleset.
+Karasu is a boss opponent, not one of the nine standard fighters. His effective stats are composed by `fighterStats(9)` from the live configuration: uniform 1.20× Rei-tip sword strength, First Blood, Tailwind, Immovable, Kaede's shieldstun, Tsubame's extra aerial jump, Gale Force, Nami's air drift, Daigo's 50% DI, Iwa's reduced shieldstun received and Aki's shield durability. The current Aki strength is +30% maximum shield durability; it is not shield regeneration. Karasu has no fighter weaknesses. See `docs/COMBAT.md` for the values and `docs/MULTIPLAYER.md` for the noncompetitive room ruleset.

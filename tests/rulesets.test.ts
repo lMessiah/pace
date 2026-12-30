@@ -71,3 +71,20 @@ test("best of five carries the selected format through three round wins", () => 
     assert.equal(g.phase, win === 3 ? "over" : "intro");
   }
 });
+
+test("random stage rotates between rounds without changing selected fighters", () => {
+  const rules = {...presetRules("standard", 42), randomStage:true};
+  const g = create(6, 3, false, 0, 3, [0,1], undefined, rules);
+  const peer = structuredClone(g);
+  for (let round = 0; round < 40; round++) {
+    const last = g.stage;
+    for (const match of [g, peer]) {
+      match.phase = "end";
+      match.wait = 1;
+      step(match, 0, 0);
+    }
+    assert.notEqual(g.stage, last);
+    assert.equal(g.stage, peer.stage);
+    assert.deepEqual(g.p.map(f => f.id), [6, 3]);
+  }
+});

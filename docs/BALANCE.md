@@ -32,6 +32,6 @@ Root cause: Rei/Ren's smooth blade-region damage can make the hitstun formula fr
 
 ## Karasu Tengu
 
-Karasu deliberately composes the existing effects rather than adding new numerical rules: uniform Rei maximum blade strength (1.20×), Blade First Blood (+10% opening damage), Tailwind (1.06× movement, dash, acceleration and turnaround; 1.06× air speed), Nami air drift (combined 1.272×), Immovable (0.10× shield pushback), Kaede shieldstun inflicted (1.20×), Tsubame's additional aerial jump, Gale Force, Daigo DI (43.75% input weight), Iwa shieldstun received (0.60×), and Aki shield durability (130). Aki's current strength is durability, not shield regen. No Aki weakness is applied.
+Karasu deliberately composes the existing effects rather than adding new numerical rules: uniform Rei maximum blade strength (1.20×), Blade First Blood (+10% opening damage), Tailwind (1.06× movement, dash, acceleration and turnaround; 1.06× air speed), Nami air drift (combined 1.272×), Immovable (0.10× shield pushback), Kaede shieldstun inflicted (1.20×), Tsubame's additional aerial jump, Gale Force, Daigo DI (50%), Iwa shieldstun received (0.60×), and Aki shield durability (130). Aki's current strength is durability, not shield regen. No Aki weakness is applied.
 
 Grandmaster has one health-independent policy. It samples applied player inputs and state with a seeded 6–9 frame delay. Seeded teleport routes are a repositioning mixup, not a health-phase mechanic.
