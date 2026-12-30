@@ -247,13 +247,13 @@ test(
         // A ping marks the point after both invalid updates.
         a.ws.send(JSON.stringify({ type: "ping", at: 9 }));
         assert.deepEqual(await a.read(), { type: "pong", at: 9 });
-        assert.equal((await select(b.ws, 2, true)).stage, 0);
-        assert.deepEqual((await select(b.ws, 0, true)).ready, [false, true]);
-        const changed = await select(a.ws, 2, true, 5, 2);
-        assert.deepEqual(changed.ready, [true, false]);
+        assert.equal((await select(b.ws, 2, false)).stage, 0);
+        assert.deepEqual((await select(b.ws, 0, true, 3, 3)).ready, [false, true]);
+        const changed = await select(a.ws, 2, false, 5, 2);
+        assert.deepEqual(changed.ready, [false, true]);
         assert.equal(changed.stage, 2);
         assert.deepEqual(changed.ruleset.hp,[150,80]);assert.equal(changed.ruleset.shield,false);
-        const launched = await select(b.ws, 0, true, 5, 3);
+        const launched = await select(a.ws, 2, true, 5, 2);
         assert.equal(launched.playing, true);
         assert.equal(launched.bestOf, 5);
         assert.deepEqual(launched.ruleset.hp,[150,80]);assert.equal(launched.ruleset.shield,false);

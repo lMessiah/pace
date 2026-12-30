@@ -833,6 +833,11 @@ export class Net {
     }
   }
   select(id: number, ready: boolean, stage = this.stage, bestOf: 1 | 3 | 5 = this.bestOf, costume = this.costumes[this.i] || 0, ruleset: MatchRules = this.ruleset) {
+    if (this.ready[this.i]) {
+      ready = true;
+      id = this.ids[this.i];
+      costume = this.costumes[this.i];
+    }
     this.ids[this.i] = id;
     this.costumes[this.i] = costume;
     this.stage = stage;

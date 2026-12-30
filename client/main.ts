@@ -102,14 +102,14 @@ import {
   type TutorialSection,
 } from "./tutorial";
 const defaults =
-  "ArrowLeft ArrowRight ArrowUp ArrowDown KeyZ KeyX ShiftLeft Escape KeyR KeyH KeyP KeyF KeyT KeyC".split(
+  "ArrowLeft ArrowRight ArrowUp ArrowDown KeyZ KeyX ShiftLeft Escape KeyR KeyH KeyP KeyF KeyT KeyC KeyM".split(
     " ",
   );
 const labels =
   "Left Right Up Down Jump Attack Shield Menu Reset Heal Pause Frame Tools".split(
     " ",
   );
-labels.push("Dash key");
+labels.push("Dash key", "Rematch");
 const pref = {
   keys: defaults.slice(),
   motion: matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -128,14 +128,14 @@ try {
   const s = JSON.parse(localStorage.pace || "{}");
   if (
     Array.isArray(s.keys) &&
-    (s.keys.length === defaults.length || s.keys.length === defaults.length - 1) &&
+    (s.keys.length >= 13 && s.keys.length <= defaults.length) &&
     s.keys.every(
       (k: unknown) => typeof k === "string" && /^[A-Za-z0-9]+$/.test(k),
     )
   )
-    pref.keys = [...s.keys];
-  if (Array.isArray(s.keys) && s.keys.length === defaults.length - 1)
-    pref.keys.push(defaults[13]);
+    pref.keys = [...s.keys, ...defaults.slice(s.keys.length)];
+  if (pref.keys.indexOf(pref.keys[14]) !== 14)
+    pref.keys[14] = defaults.concat(["KeyN", "KeyB", "Enter"]).find(code => !pref.keys.includes(code))!;
   for (const k of ["motion", "pixels", "comboCounter"] as const)
     if (typeof s[k] === "boolean") pref[k] = s[k];
   if ([0, 1, 2, 3].includes(s.level)) pref.level = s.level;
@@ -257,7 +257,7 @@ function home() {
   bar.innerHTML = "";
   history.replaceState(null, "", "/");
   ui.innerHTML =
-    '<span class="homeVersion">version 1.3.1</span><nav>' +
+    '<span class="homeVersion">version 1.4.0</span><nav>' +
     ["Play Online", "Play CPU", "Training", "Tutorial", "Dojo"]
       .map((s, i) =>
         btn(["online", "cpu", "training", "tutorial", "dojo"][i], icon(i % icons.length) + s, i ? "" : "primary"),
@@ -576,7 +576,10 @@ function lobby() {
  }
  ${rulesPanel}<div class="costumePick">V · Costume ${pref.costume + 1}/4</div><div class="schoolSelect">${schoolOrder.map(({ id, fighters }) => `<section class="schoolSelectColumn" style="--school:${schools[id].accent}"><header><canvas width="22" height="22" data-school="${id}"></canvas>${schools[id].name.replace("School of the ", "")}</header>${fighters.map((i) => {const r=roster[i];return btn("pick" + i, `<span class="selectPortrait"><canvas width="32" height="32" data-portrait="${i}"></canvas><canvas width="12" height="12" data-school="${r.school}"></canvas></span><em>${r.name}</em><small>${r.title}</small><b>${i === selected ? "YOU " : ""}${other === i && (!n || n.connected[1 - n.i]) ? "RIVAL" : ""}</b>`, selected === i ? "active" : "")}).join("")}</section>`).join("")}</div>${activeRules.preset==="challenge-master"?btn("pick9", "Karasu Tengu", selected===karasuId?"active":""):""}${selectedFighterSummary(selected,activeRules)}
  <div class="maps">${stages.map((s, i) => btn("stage" + i, `<canvas width="240" height="135"></canvas>${s}`, i === show ? "active" : "")).join("")}</div>
- <div class="row">${btn("home", "Back")}${btn("start", n ? (n.ready[n.i] ? "Unready" : "Ready") : mode === "cpu" ? "Start match" : "Start training", "primary")}</div>`;
+ <div class="row">${btn("home", "Back")}${btn("start", n ? (n.ready[n.i] ? "Locked in" : "Ready") : mode === "cpu" ? "Start match" : "Start training", "primary")}</div>`;
+  if (n?.ready[n.i]) {
+    ui.querySelectorAll<HTMLButtonElement>('[data-action^="pick"], [data-action="start"]').forEach(button => button.disabled = true);
+  }
   ui.querySelectorAll<HTMLCanvasElement>("canvas[data-portrait]").forEach((el) => {
     portrait(el.getContext("2d")!, Number(el.dataset.portrait), pref.costume);
   });
@@ -612,10 +615,10 @@ function room(code = "") {
         const b = bar.querySelector("button");
         if (b)
           b.textContent = net.ready[net.i]
-            ? "Ready · Cancel"
+            ? "Locked in"
             : net.ready[1 - net.i]
               ? "Accept rematch"
-              : "Rematch";
+              : "Rematch · " + key(14);
       } else if (net.game.phase !== "over" && (!game || ended)) play();
     },
     effects,
@@ -757,6 +760,7 @@ async function action(a: string) {
     return;
   }
   if (a.startsWith("pick")) {
+    if (net?.ready[net.i]) return;
     selected = +a.slice(4);
     net?.select(selected, false, net.stage, net.bestOf, pref.costume);
     lobby();
@@ -846,17 +850,19 @@ async function action(a: string) {
       return nextTutorial();
     case "start":
       if (net) {
+        if (net.ready[net.i]) return;
         if (net.status) return notice(net.status);
         if(net.ruleset.preset==="challenge-master"){
           const ids=net.ids.slice();ids[net.i]=selected;
           if(Number(ids[0]===karasuId)+Number(ids[1]===karasuId)!==1)return notice("Choose exactly one Karasu and one standard fighter");
         }
-        return net.select(selected, !net.ready[net.i], net.stage, net.bestOf, pref.costume);
+        return net.select(selected, true, net.stage, net.bestOf, pref.costume);
       }
       return play();
     case "home":
       return home();
     case "lobby":
+      if (net?.ready[net.i]) return notice("Locked in for the rematch");
       net?.select(selected, false, net.stage, net.bestOf, pref.costume);
       return lobby();
     case "Controls":
@@ -1000,7 +1006,7 @@ function mask(code: string) {
 window.addEventListener("pointerdown", unlock);
 window.onkeydown = (e) => {
   unlock();
-  if (!game && mode && !modal.open && !e.repeat && e.code === "KeyV") {
+  if (!game && mode && !net?.ready[net.i] && !modal.open && !e.repeat && e.code === "KeyV") {
     e.preventDefault();
     pref.costume = (pref.costume + 1) % 4;
     save();
@@ -1027,6 +1033,11 @@ window.onkeydown = (e) => {
     return;
   }
   const i = index(e.code);
+  if (i === 14 && ended && game?.phase === "over" && !modal.open && bar.querySelector('[data-action="start"]')) {
+    e.preventDefault();
+    if (!e.repeat) void action("start").catch(error);
+    return;
+  }
   if (i === 7 && !e.repeat && !(e.target instanceof HTMLInputElement)) {
     e.preventDefault();
     if (modal.open) close();
@@ -1089,7 +1100,7 @@ function comboText(g: Game) {
 function matchReport(g: Game, names: string[]) {
   const safe = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]!);
   const n = [safe(names[0] || "Player 1"), safe(names[1] || "Player 2")];
-  return `<section class="matchSummary"><small>PACE · MATCH REPORT · BEST OF ${g.bestOf}</small><h2>${g.winner === (net?.i ?? 0) ? "Victory" : "Defeat"} · ${g.wins.join(" – ")}</h2><div class="matchTotals"><span>Neutral starts<b>${g.report.neutral[0]} – ${g.report.neutral[1]}</b></span><span>Best combo<b>${g.report.bestCombo[0]} / ${g.report.bestCombo[1]}</b></span></div><div class="roundReports">${g.report.rounds.map((r, i) => `<article><b>GAME ${i + 1}</b><span>${n[0]} <strong>${r.health[0]} HP</strong></span><span>${n[1]} <strong>${r.health[1]} HP</strong></span><small>${r.winner < 0 ? "Replay" : "Winner: " + n[r.winner]} · Neutral ${r.neutral.join("–")} · Best combo ${r.bestCombo.join("/")} · Damage ${r.damage.join("–")}</small></article>`).join("")}</div><div class="row">${btn("start", "Rematch", "primary") + btn("lobby", "Change fighters") + btn("home", "Main menu")}</div></section>`;
+  return `<section class="matchSummary"><small>PACE · MATCH REPORT · BEST OF ${g.bestOf}</small><h2>${g.winner === (net?.i ?? 0) ? "Victory" : "Defeat"} · ${g.wins.join(" – ")}</h2><div class="matchTotals"><span>Neutral starts<b>${g.report.neutral[0]} – ${g.report.neutral[1]}</b></span><span>Best combo<b>${g.report.bestCombo[0]} / ${g.report.bestCombo[1]}</b></span></div><div class="roundReports">${g.report.rounds.map((r, i) => `<article><b>GAME ${i + 1}</b><span>${n[0]} <strong>${r.health[0]} HP</strong></span><span>${n[1]} <strong>${r.health[1]} HP</strong></span><small>${r.winner < 0 ? "Replay" : "Winner: " + n[r.winner]} · Neutral ${r.neutral.join("–")} · Best combo ${r.bestCombo.join("/")} · Damage ${r.damage.join("–")}</small></article>`).join("")}</div><div class="row">${btn("start", "Rematch · " + key(14), "primary") + btn("lobby", "Change fighters") + btn("home", "Main menu")}</div></section>`;
 }
 function tick() {
   if (!game) return;

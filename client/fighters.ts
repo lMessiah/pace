@@ -367,7 +367,7 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
   const finish = brace || perfect ? finishPose(id, t, brace) : undefined;
   const {dip, lean:baseLean, spin} = stance(f);
   const duck = finish?.dip ?? dip;
-  const lean = finish?.lean ?? (baseLean + (galePlant ? 4 : 0));
+  const lean = f.flick ? -3 : finish?.lean ?? (baseLean + (galePlant ? 4 : 0));
   const bob =
     duck +
     (walk
@@ -390,6 +390,24 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
   if (id === 9 && s === "masterVanish") c.globalAlpha = Math.max(0, f.left / 30);
   c.translate(x, y);
   c.scale(face, 1);
+  if (f.flick && f.flick <= 9 && f.flick >= 3) {
+    // The tiny star hangs in the air a beat after the swipe.
+    if (f.flick >= 6) {
+      for (let j = 0; j < 3; j++) {
+        const start = (9 - f.flick) * .38 + j * .14;
+        const radius = 23 + j * 4;
+        for (let k = 0; k < 6; k++) {
+          const a = start + k * .09;
+          box(c, j === 1 ? light : gold, 8 + radius * Math.cos(a), -19 - radius * sin(a), 2, 1);
+        }
+      }
+    }
+    if (f.flick <= 7) {
+      const size = 5 - Math.abs(f.flick - 5) * 2;
+      line(c, gold, 12 - size, -51, 12 + size, -51);
+      line(c, light, 12, -51 - size, 12, -51 + size);
+    }
+  }
   if (perfect) victoryEffects(c, id, t, p);
   if (!air) disc(c, "#29172980", 0, 0, 15, 2);
   if (s === "dash" || fast || (hit && abs(f.vx) > 3)) {
@@ -608,6 +626,18 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     line(c, galeColor, 8, 2, 23, 2, 2);
     line(c, galeColor, 12, 4, 20, 4, 1);
     c.restore();
+  }
+  if (s === "paralyzed") {
+    const phase = Math.floor(f.broken / 2);
+    for (let j = 0; j < 5; j++) {
+      const side = (j + phase) % 2 ? 1 : -1;
+      const px = x + side * (5 + (phase * 7 + j * 3) % 10);
+      const py = y - 36 + (phase * 11 + j * 7) % 30;
+      line(c, "#9774ff", px, py, px - side * 4, py + 4, 2);
+      line(c, light, px - side * 4, py + 4, px + side, py + 3);
+      line(c, aqua, px + side, py + 3, px - side * 3, py + 8);
+      box(c, light, px + side * 3, py, 2, 2);
+    }
   }
   if (guard) {
     const tint = f.id === 9 ? "#000000" : f.shield < 25 ? red : aqua;

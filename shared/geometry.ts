@@ -26,9 +26,9 @@ export const moves: Record<string, ReturnType<typeof attack>> = {
   jab: attack(4, 3, 9, 5, 24, 0, -38, 30, 1.04),
   second: attack(4, 3, 10, 5, 24, 0, 30, -40, 1.04),
   third: attack(6, 4, 17, 9, 39, 0, -74, 28, 1.04),
-  forward: attack(8, 4, 15, 11, 35, 0, -56, 31, 1.05),
+  forward: attack(8, 4, 15, 13, 45, 0, -72, 42, 1.2),
   up: attack(7, 6, 16, 9, 87, 0, 8, -148, 1.62),
-  low: attack(5, 3, 12, 7, 20, 0, -8, 14, 1.04),
+  low: attack(3, 3, 9, 7, 20, 0, -8, 14, 1.04),
   rush: attack(8, 6, 21, 12, 50, 0, 24, -58, 1.05),
   nair: attack(3, 8, 14, 8, 45, 6, -112, 248, 1.04),
   fair: attack(4, 5, 17, 10, 50, 7, -73, 63, 1.05),
@@ -98,10 +98,11 @@ export function finishPose(id: number, t: number, landing: boolean) {
 // Head and trunk follow the same stance offsets as the pixel rig.
 export function stance(f:Fighter){
  const s=f.state
+ if(s==="paralyzed") return {dip:3,lean:-6,spin:0};
  const gale=(f.id===7||f.id===9)&&s==="dash"&&f.move==="gale"
  const dip=gale?5:f.duck?9:s==="land"||s==="tech"?Math.min(7,f.left*2):0
  const lean=gale?9:s==="dash"||s==="run"?4:s==="crouch"?2:s==="hit"?-3:s==="attack"?Math.round(f.face*(f.blade.hand.x-f.x)*.3):0
- const spin=s==="hit"&&f.power>=3.8&&f.platform<0?Math.floor(f.t/5)%4:0
+ const spin=s==="hit"&&!f.renLauncher&&f.power>=3.8&&f.platform<0?Math.floor(f.t/5)%4:0
  return {dip,lean,spin}
 }
 export function hurt(f:Fighter):Circle[]{
@@ -114,6 +115,16 @@ export function hurt(f:Fighter):Circle[]{
 }
 // The renderer and simulation consume these same world-space endpoints.
 export function pose(f: Fighter): Blade {
+  if (f.flick) {
+    // A lazy dip, a sharp wrist snap and an exaggerated little overshoot.
+    const lift = [0, .15, .55, .81, .85, .86, .94, 1, .80, .32, -.05, 0][f.flick];
+    const hand = { x: f.x + f.face * (10 - 4 * lift), y: f.y - 12 - 15 * lift };
+    const a = (12 - 112 * lift) * Math.PI / 180;
+    return {hand, active: false, tip: {
+      x: round(hand.x + f.face * Math.cos(a) * bladeLength),
+      y: round(hand.y + Math.sin(a) * bladeLength),
+    }};
+  }
   if (f.state === "perfect" || f.state === "victoryLand") {
     const { x, y, angle } = finishPose(f.id, f.t, f.state === "victoryLand");
     const a = angle * Math.PI / 180;
@@ -155,6 +166,9 @@ export function pose(f: Fighter): Blade {
     }
   } else {
     switch (f.state) {
+      case "paralyzed":
+        angle = 29;
+        break;
       case "crouch":
       case "squat":
         angle = -10;
@@ -183,6 +197,11 @@ export function pose(f: Fighter): Blade {
         break;
     }
   }
+  // Extend the visible cut through the active arc, easing in and out.
+  const extra = f.move === "low" ? 13 : f.move === "forward" ? 7 : 0;
+  const length = bladeLength + (extra && f.state === "attack"
+    ? extra * Math.max(0, Math.min(1, f.t / m.startup, (m.startup + m.active + m.recovery - f.t) / m.recovery))
+    : 0);
   const rad = (angle * Math.PI) / 180,
     dx = Math.cos(rad) * f.face,
     dy = Math.sin(rad);
@@ -193,8 +212,8 @@ export function pose(f: Fighter): Blade {
   return {
     hand,
     tip: {
-      x: round(hand.x + dx * bladeLength),
-      y: round(hand.y + dy * bladeLength),
+      x: round(hand.x + dx * length),
+      y: round(hand.y + dy * length),
     },
     active,
   };

@@ -226,24 +226,21 @@ async function roomAPI(request, env, action) {
     if(seat.seat===0 && requestedJson!==roomJson){
       await env.DB.batch([
         env.DB.prepare("UPDATE pace_rooms SET rules_json=?, touched=? WHERE code=?").bind(requestedJson,now,m.code),
-        env.DB.prepare("UPDATE pace_seats SET ready=0 WHERE code=? AND seat=1").bind(m.code),
       ]);
     }
     if (seat.seat === 0 && room.stage !== m.stage) {
       await env.DB.batch([
         env.DB.prepare("UPDATE pace_rooms SET stage=?, touched=? WHERE code=?").bind(m.stage, now, m.code),
-        env.DB.prepare("UPDATE pace_seats SET ready=0 WHERE code=? AND seat=1").bind(m.code),
       ]);
     }
     if (seat.seat === 0 && room.best_of !== m.bestOf) {
       await env.DB.batch([
         env.DB.prepare("UPDATE pace_rooms SET best_of=?, touched=? WHERE code=?").bind(m.bestOf===1?3:m.bestOf, now, m.code),
-        env.DB.prepare("UPDATE pace_seats SET ready=0 WHERE code=? AND seat=1").bind(m.code),
       ]);
     }
     const currentBestOf = seat.seat === 0 ? requestedRules.bestOf : roomRules.bestOf;
     const selectionMatchesRoom = seat.seat === 0 || (m.bestOf === currentBestOf && requestedJson===roomJson);
-    await env.DB.prepare("UPDATE pace_seats SET fighter=?, costume=?, ready=?, last_seen=? WHERE code=? AND seat=?")
+    await env.DB.prepare("UPDATE pace_seats SET fighter=?, costume=?, ready=?, last_seen=? WHERE code=? AND seat=? AND ready=0")
       .bind(m.id, m.costume, m.ready === true && selectionMatchesRoom ? 1 : 0, now, m.code, seat.seat)
       .run();
     if(requestedRules.preset==="challenge-master"){

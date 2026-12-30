@@ -73,6 +73,7 @@ export function camera(g: Game, time: number, fixed = false): Camera {
 function hud(c: C, g: Game, names: string[]) {
   g.p.forEach((f, i) => {
     const flip = (n: number) => (i ? 480 - n : n);
+    const health = clamp(f.hp / g.ruleset.hp[i], 0, 1);
     const vulnerable =
       f.broken || f.shield < f.maxShield || f.state === "shield";
     c.save();
@@ -81,16 +82,16 @@ function hud(c: C, g: Game, names: string[]) {
       c.scale(-1, 1);
     }
     box(c, ink, 8, 239, 206, 27);
-    box(c, "#723441", 12, 255, 198, 8);
+    box(c, "#392633", 12, 255, 198, 8);
     box(
       c,
-      f.hp < 25 ? red : i ? "#ff785d" : "#7edcfc",
+      health < .25 ? "#91355f" : i ? "#ff785d" : "#7edcfc",
       12,
       255,
-      1.98 * f.hp,
+      198 * health,
       8,
     );
-    box(c, light, 12, 255, 1.98 * f.hp, 2);
+    box(c, light, 12, 255, 198 * health, 2);
     if (vulnerable) {
       box(c, ink, 8, 234, 206, 6);
       box(
@@ -129,8 +130,9 @@ function hud(c: C, g: Game, names: string[]) {
   if(g.ruleset.preset==="king-of-the-hill"){
     box(c,ink,164,218,152,14);
     box(c,"#37434a",170,222,140,5);
-    box(c,"#7edcfc",170,222,140*Math.min(1,g.hillPoints[0]/1800),5);
-    box(c,"#ff785d",310-140*Math.min(1,g.hillPoints[1]/1800),222,140*Math.min(1,g.hillPoints[1]/1800),5);
+    box(c,ink,238,222,4,5);
+    box(c,"#7edcfc",170,222,68*Math.min(1,g.hillPoints[0]/1800),5);
+    box(c,"#ff785d",310-68*Math.min(1,g.hillPoints[1]/1800),222,68*Math.min(1,g.hillPoints[1]/1800),5);
     text(c,`${Math.floor(g.hillPoints[0]/60)}s  ·  ${Math.floor(g.hillPoints[1]/60)}s`,240,208,gold,2);
   }
   const msg =
@@ -284,7 +286,7 @@ function sparks(c: C, g: Game, reduced: boolean) {
 function masterAura(c: C, g: Game, reduced: boolean) {
   const f = g.p.find((fighter) => fighter.id === 9);
   if (!f) return;
-  const x = f.x, y = f.y - 16, heat = 1 - Math.max(0, f.hp) / 100;
+  const x = f.x, y = f.y - 16, heat = 1 - clamp(f.hp / g.ruleset.hp[g.p.indexOf(f)], 0, 1);
   const radius = 21 + heat * 10;
   if (f.state === "masterVanish") c.globalAlpha = Math.max(0, f.left / 30);
   disc(c, "#e4c66824", x, y, radius + 8);

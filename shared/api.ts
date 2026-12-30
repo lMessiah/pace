@@ -23,6 +23,11 @@ export type Fighter = Point & {
   t: number;
   left: number;
   combo: number;
+  wallLows?: number;
+  loopPressure?: number;
+  consecutiveLows?: number;
+  renLauncher?: boolean;
+  flick?: number;
   platform: number;
   jumps: number;
   doubleJumpAge: number;

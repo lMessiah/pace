@@ -61,7 +61,7 @@ test("Grandmaster arena keeps Zen Garden separate from Courtyard's platform geom
 test("The Needle counts actual Rei tip contact from the shared sword collision", () => {
   const c = dojoChallenges.find((x) => x.id === "needle")!;
   const g = create(0, 1, true, 1);
-  g.p[0].x = 200; g.p[1].x = 236;
+  g.p[0].x = 200; g.p[1].x = 243;
   let run = newDojoRun(g);
   for (let i = 0; i < 80 && !g.p[0].stats.sword; i++) {
     step(g, K.right | K.attack, 0);

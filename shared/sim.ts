@@ -1,6 +1,6 @@
 import { K, standardRules, type Fighter, type Game, type MatchReport, type MatchRules, type RulesetId } from "./api";
 import { crescentPosition, contact, hurt, moves, pose, round, shieldRadius, galeShoulder, galeShoulderRadius, sweep } from "./geometry";
-import { boatStage, bounds, platforms, stageWidth, stages } from "./stage";
+import { boatStage, bounds, canDropThrough, platforms, stageWidth, stages } from "./stage";
 export {
   moves,
   hurt,
@@ -162,7 +162,7 @@ export const rules = {
     drain: 0.33,
     delay: 18,
     regen: 1.25,
-    penalty: 180,
+    penalty: 60,
     slow: 0.8,
     attackerHitstun: 4,
     hitstop: 5,
@@ -374,6 +374,13 @@ function state(f: Fighter, name: string, left = 0) {
     f.galeCancel = false;
   }
   if (f.crescent) delete f.crescent;
+  if (f.state === "hit" && name !== "hit") {
+    delete f.wallLows;
+    delete f.loopPressure;
+    delete f.consecutiveLows;
+  }
+  delete f.renLauncher;
+  delete f.flick;
   f.state = name;
   f.t = 0;
   // All state timers are simulation-frame counts. Damage and sweet-spot
@@ -558,7 +565,7 @@ function masterTeleport(g: Game) {
     if (!shieldFirst && !attackFirst) return;
   } else {
     if (g.clock < g.masterTeleportNext) return;
-    if (boss.move === "pursuit" || ["hit", "ko", "victory", "shield", "attack", "galePlant"].includes(boss.state)) {
+    if (boss.move === "pursuit" || ["hit", "ko", "victory", "shield", "attack", "galePlant", "paralyzed"].includes(boss.state)) {
       g.masterTeleportNext = g.clock + 24;
       return;
     }
@@ -664,7 +671,9 @@ function guardDrain(g: Game, i: number, cost: number) {
     f.shield = 0;
     f.stats.breaks++;
     f.guard = 0;
-    state(f, "release", 12);
+    f.vx = f.vy = 0;
+    f.fast = false;
+    state(f, "paralyzed", S.penalty);
     emit(g, i, "break");
   }
 }
@@ -682,6 +691,15 @@ function actions(g: Game, i: number) {
   const f = g.p[i],
     dir = horizontal(f.prev);
   if (f.state === "masterVanish") return;
+  // Keep Karasu's quick takeoff, but allow a release through frame six.
+  if (isKarasu(f.id) && f.state === "rise" && f.doubleJumpAge < 0 &&
+      f.t <= R.squat - jumpSquat(f.id) && !(f.prev & K.jump) && !f.short) {
+    f.short = true;
+    f.vy = Math.max(f.vy, -jumpVelocity(f.id, R.short) + R.gravity * f.t);
+  }
+  if (f.flick && !--f.flick) delete f.flick;
+  // Hold Ren's launcher through the actual landing, including lower platforms.
+  if (f.renLauncher && f.platform < 0) f.left = Math.max(2, f.left);
   const squat = jumpSquat(f.id);
   // The confirmed third hit holds the opponent through the rising cut.
   // Both positions come from the impact snapshot, including during rollback.
@@ -738,7 +756,15 @@ function actions(g: Game, i: number) {
   }
   if (f.invuln) f.invuln--;
   if (f.broken) {
-    if (!--f.broken) f.shield = f.maxShield;
+    if (!--f.broken) {
+      f.shield = f.maxShield;
+      if (f.state === "paralyzed") state(f, f.platform >= 0 ? "idle" : "fall");
+    } else if (f.state === "paralyzed") {
+      f.edge = f.jump = f.attack = f.dash = f.bufferShield = 0;
+      f.t++;
+      f.left = f.broken;
+      return;
+    }
   } else if (f.regen) f.regen--;
   else if (f.state !== "shield")
     f.shield = Math.min(f.maxShield, round(f.shield + S.regen));
@@ -825,8 +851,8 @@ function actions(g: Game, i: number) {
   if (
     f.state === "attack" &&
     f.attack &&
-    f.connected &&
-    ["jab", "second"].includes(f.move)
+    !f.flick && ["jab", "second"].includes(f.move) &&
+    (f.spent || f.t >= moves[f.move].startup + moves[f.move].active)
   )
     strike(f, f.move === "jab" ? "second" : "third");
   if (f.state === "attack" && f.move === "up" && f.connected && f.jump && f.platform >= 0) {
@@ -884,7 +910,7 @@ function actions(g: Game, i: number) {
           f,
           rush ? "rush" : x ? "forward" : y < 0 ? "up" : y > 0 ? "low" : "jab",
         );
-      } else if (f.platform > 0 && f.edge & K.down) {
+      } else if (canDropThrough(g.stage, f.platform) && f.edge & K.down) {
         f.drop = f.platform;
         f.platform = -1;
         f.vy = 1.5;
@@ -1005,7 +1031,7 @@ function actions(g: Game, i: number) {
 }
 function tech(g: Game, i: number) {
   const f = g.p[i];
-  if (f.state !== "hit" || f.broken || g.clock - f.tech > R.tech) return false;
+  if (f.state !== "hit" || f.renLauncher || f.broken || g.clock - f.tech > R.tech) return false;
   state(f, "tech", R.techLag);
   f.vx = f.vy = 0;
   f.combo = 0;
@@ -1030,6 +1056,10 @@ function land(g: Game, i: number, j: number) {
     return;
   }
   if (f.state === "hit") {
+    if (f.renLauncher) {
+      f.left = 4;
+      return;
+    }
     tech(g, i);
     return;
   }
@@ -1051,7 +1081,7 @@ function land(g: Game, i: number, j: number) {
 }
 function physics(g: Game, i: number, old: Game["platforms"]) {
   const f = g.p[i];
-  if (f.state === "masterVanish") return;
+  if (f.state === "masterVanish" || f.state === "paralyzed") return;
   const attacker = g.p[1 - i];
   if (f.crescent || (attacker.crescent && !attacker.spent)) return;
   const edge = bounds(g.stage);
@@ -1069,6 +1099,15 @@ function physics(g: Game, i: number, old: Game["platforms"]) {
     const p = g.platforms[f.platform];
     f.y = p.y;
     if (!inside(f.x, p)) {
+      // Step between overlapping deck planks, leaving the ship only at its ends.
+      if (g.stage === boatStage && !canDropThrough(g.stage, f.platform)) {
+        const neighbor = f.platform + Math.sign(f.vx);
+        if (neighbor >= 0 && !canDropThrough(g.stage, neighbor) && inside(f.x, g.platforms[neighbor])) {
+          f.platform = neighbor;
+          f.y = g.platforms[neighbor].y;
+          return;
+        }
+      }
       f.platform = -1;
       if (playable(f) || f.state === "shield") {
         state(f, "fall");
@@ -1142,9 +1181,11 @@ function hillControl(g: Game) {
   const [a,b]=g.p;
   const edge=bounds(g.stage),outside=(f:Fighter)=>f.hp<=0||f.x<edge.min-24||f.x>edge.max+24||f.y>300;
   if(outside(a)||outside(b)){
-    const center=stageWidth(g.stage)*.5, floor=g.platforms[0]?.y??231;
+    const floorIndex = g.stage === boatStage ? 2 : 0;
+    const floor = g.platforms[floorIndex];
+    const center = floor.x + floor.w / 2;
     for(const [i,f] of g.p.entries()){
-      f.hp=g.ruleset.hp[i];f.shield=f.maxShield;f.broken=0;f.x=center+(i?36:-36);f.y=floor;f.vx=f.vy=0;f.platform=0;f.jumps=fighterStats(f.id).jumps;f.fast=false;f.invuln=30;state(f,"idle");f.blade=f.previous=pose(f);
+      f.hp=g.ruleset.hp[i];f.shield=f.maxShield;f.broken=0;f.x=center+(i?36:-36);f.y=g.platforms[floorIndex].y;f.vx=f.vy=0;f.platform=floorIndex;f.jumps=fighterStats(f.id).jumps;f.fast=false;f.invuln=30;state(f,"idle");f.blade=f.previous=pose(f);
     }
     emit(g,0,"respawn");
     return;
@@ -1156,6 +1197,10 @@ function hillControl(g: Game) {
   if(winner>=0){g.winner=winner;g.wins[winner]++;g.phase="over";g.p.forEach((f,i)=>state(f,i===winner?"victory":"ko"));}
 }
 function direction(f: Fighter) {
+  if (f.renLauncher) {
+    f.platform = -1;
+    return;
+  }
   const x = horizontal(f.prev),
     y = vertical(f.prev),
     n = Math.hypot(x, y) || 1;
@@ -1169,6 +1214,26 @@ function direction(f: Fighter) {
   f.vy = round(vy * k);
   f.platform = -1;
 }
+const jabSequence = ["jab", "second", "third"];
+function escapeLoop(g: Game, victim: Fighter, move: string, side: number) {
+  // Only consecutive damaging contacts in the same hitstun string count.
+  const edge = bounds(g.stage);
+  const pinned = g.stage !== boatStage &&
+    (side > 0 ? victim.x >= edge.max - 1 : victim.x <= edge.min + 1);
+  const lows = victim.state === "hit" ? victim.wallLows ?? 0 : 0;
+  // Six jab hits or three lows worth of pressure. A partial jab string
+  // still counts when the attacker switches moves, even away from a wall.
+  const prior = victim.state === "hit" ? victim.loopPressure ?? 0 : 0;
+  const weight = move === "low" ? 2 : jabSequence.includes(move) ? 1 : 0;
+  victim.loopPressure = weight ? prior + weight : 0;
+  victim.consecutiveLows = move === "low" ? (victim.consecutiveLows ?? 0) + 1 : 0;
+  victim.wallLows = move === "low" && pinned ? lows + 1 : 0;
+  // Pure lows still need a wall. Six jab hits count even if the
+  // attacker restarts the jab instead of completing the finisher.
+  const includesJab = victim.loopPressure > victim.consecutiveLows * 2;
+  return victim.wallLows >= 3 || (includesJab && victim.loopPressure >= 6);
+}
+
 function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:number;face:number}[]) {
   // Capture both contacts before applying stun so a simultaneous hit trades.
   const hits = g.p.map((f, i) => {
@@ -1217,6 +1282,7 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
       const shieldDamage = gale ? R.galeForce.shieldDamage * g.ruleset.damage : damage * 1.8 * (move === "low" ? 2 : 1);
       const stunScale = gale ? R.galeForce.shieldstun : 1;
       o.guard = Math.max(1, Math.round((3 + (gale ? moves.jab.damage * g.ruleset.damage : damage) * 0.58) * stunScale * fighterStats(f.id).shieldstunInflicted * fighterStats(o.id).shieldstunReceived));
+      if (move === "low") o.guard += 2;
       const mountainScale = fighterStats(o.id).mountain ? schoolPassives.mountain.shieldPushback : 1;
       o.vx = side * (1.8 + (gale ? moves.jab.damage : damage) * 0.19) * mountainScale;
       f.vx = -side * 1.35 * mountainScale;
@@ -1279,6 +1345,7 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
     o.fast = false;
     o.guard = 0;
     o.drop = -1;
+    const escape = escapeLoop(g, o, move, side);
     o.combo = o.state === "hit" ? o.combo + 1 : 1;
     g.report.bestCombo[i] = Math.max(g.report.bestCombo[i], o.combo);
     g.report.roundBestCombo[i] = Math.max(g.report.roundBestCombo[i], o.combo);
@@ -1292,6 +1359,14 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
     }
     if (hasGaleForce(o.id)) o.galePlantPending = false;
     state(o, "hit", gale ? stunBase : stun);
+    if (f.id === 2 && move === "low" && (o.consecutiveLows ?? 0) <= 2) {
+      o.renLauncher = true;
+      o.nx = o.vx = 0;
+      o.ny = -1;
+      o.power = round(5.55 * g.ruleset.knockback);
+      o.vy = -o.power;
+      o.left = Math.ceil(2 * o.power / R.gravity) + 5;
+    }
     if (gale) {
       f.galeHit = true;
       f.galeCancel = true;
@@ -1334,6 +1409,21 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
       if (firstBlood) emit(g, i, "firstBlood", c.x, c.y);
       emit(g, i, sweet ? "sweet" : "hit", c.x, c.y);
     }
+    if (escape && o.hp > 0) {
+      // Rise bypasses hitstun and launch DI. Normal air controls resume after hitstop.
+      state(o, "rise");
+      o.platform = o.doubleJumpAge = -1;
+      o.jumps = g.ruleset.aerialJumps ? fighterStats(o.id).jumps : 0;
+      o.airDashAvailable = true;
+      o.short = true; // Karasu's early jump release must not cut the launch.
+      o.nx = o.vx = o.combo = 0;
+      o.ny = -1;
+      o.power = 10.5;
+      o.vy = -o.power;
+      if (f.state === "attack") f.flick = 11;
+      emit(g, 1 - i, "escape");
+      return;
+    }
     // A trade interrupts the confirm. The fourth hit still uses the normal
     // sword sweep, launch, damage, hitstop and match reporting.
     if (f.id === karasuId && o.combo === 3 && o.hp > 0 && !hits[1 - i]) {
@@ -1354,7 +1444,7 @@ function settleWinner(g: Game, f: Fighter) {
     state(f, f.vy < 0 ? "rise" : "fall");
     return;
   }
-  const perfect = f.hp === 100 && g.p[1 - g.winner].hp === 0;
+  const perfect = f.hp === g.ruleset.hp[g.winner] && g.p[1 - g.winner].hp === 0;
   state(f, perfect ? "perfect" : "victory");
   if (perfect && f.id === 7) {
     const floor = g.platforms[f.platform];

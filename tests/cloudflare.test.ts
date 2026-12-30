@@ -160,3 +160,18 @@ test("Worker passes optional TURN ICE servers to both private-room seats", async
   const guest = (await post(DB, "/api/room/join", { code: host.code, key: "" }, origin, origin, { PACE_ICE_SERVERS: configured })).body;
   assert.deepEqual(guest.iceServers, JSON.parse(configured));
 });
+
+test("Worker keeps a ready guest locked through a mode change", async () => {
+  const DB = new LocalD1();
+  const host = (await post(DB, "/api/room/create", {})).body;
+  const guest = (await post(DB, "/api/room/join", {code: host.code, key: ""})).body;
+  const selection = {code: host.code, key: guest.key, id: 2, ready: true, stage: 0, bestOf: 3, costume: 1};
+  await post(DB, "/api/room/select", selection);
+  await post(DB, "/api/room/select", {...selection, ready:false, id:4});
+  const changed = (await post(DB, "/api/room/select", {
+    ...selection, key:host.key, ready:false, stage:3, ruleset:{...guest.ruleset, preset:"endurance", hp:[300,300]}
+  })).body;
+  assert.deepEqual(changed.ready, [false,true]);
+  assert.equal(changed.ids[1], 2);
+  assert.equal(changed.ruleset.preset, "endurance");
+});

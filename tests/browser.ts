@@ -340,9 +340,9 @@ try {
  if(Math.abs(d)<46){dispatchEvent(new KeyboardEvent('keydown',{code:'KeyX'}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyX'}))}
  },126)`);
   await p.waitForFunction(() => document.getElementById("info")?.textContent?.includes("HIT"), null, { timeout: 15000 });
-  await p.getByText("Rematch", { exact: true }).waitFor({ timeout: 100000 });
+  await p.getByText(/^Rematch/).waitFor({ timeout: 100000 });
   await p.evaluate("clearInterval(duel)");
-  await q.getByText("Rematch", { exact: true }).waitFor();
+  await q.getByText(/^Rematch/).waitFor();
   const snapshots = (await p.evaluate("window.log")) as number[][];
   const other = (await q.evaluate("window.log")) as number[][];
   const byTick = new Map(other.map((r) => [r[0], r]));
@@ -358,7 +358,7 @@ try {
   assert(common.some((r) => r[10] < 100 && r[13] !== 0));
   console.log("Matching authoritative snapshots", common.length);
   await snap(p, "victory");
-  await act("start");
+  await p.keyboard.press("m");
   await click(q, "start");
   await p.waitForSelector("#info", { state: "attached" });
   await press("Escape");
@@ -428,7 +428,7 @@ try {
   await p.waitForTimeout(2500);
   assert.equal(await p.locator("#tenguCoach").count(), 0, "Tengu is reserved for tutorial mode");
   await snap(p, "fight");
-  await p.getByText("Rematch", { exact: true }).waitFor({ timeout: 130000 });
+  await p.getByText(/^Rematch/).waitFor({ timeout: 130000 });
   assert.equal(await p.locator(".matchSummary").count(), 1);
   assert.equal(await p.locator(".matchSummary").evaluate((el) => getComputedStyle(el).position), "fixed");
   assert.match(await p.locator(".matchSummary").innerText(), /BEST OF 5/);

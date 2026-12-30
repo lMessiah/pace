@@ -17,6 +17,9 @@ export const stages = [
   "Stillwater Eyrie",
 ];
 export const boatStage = 14;
+const deck = [[34,190,78],[103,207,83],[178,216,94],[266,207,83],[338,190,78]];
+export const canDropThrough = (stage: number, index: number) =>
+  index >= (stage === boatStage ? deck.length : 1);
 // Exclusive practice stage. It is intentionally not part of `stages`, which
 // is the competitive selection list consumed by clients and room validation.
 export const zenGardenStage = 16;
@@ -90,8 +93,7 @@ export function platforms(stage: number, clock: number) {
   if (stage === zenCourtyardStage)
     return [[0, 231, 480], ...layouts[0]].map(([x, y, w]) => ({ x, y, w }));
   if (stage === boatStage) {
-    // Five physical deck sections form a shallow hull curve; gaps are real.
-    return [[34,190,78],[103,207,83],[178,216,94],[266,207,83],[338,190,78]].map(([x,y,w])=>({x,y,w}));
+    return deck.map(([x,y,w])=>({x,y,w}));
   }
   return [[0, 231, stageWidth(stage)], ...(layouts[stage] ?? [])].map(([x, y, w], i) => ({
     x,

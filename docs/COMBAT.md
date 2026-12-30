@@ -52,7 +52,7 @@ Standard defaults remain unchanged. Other presets are isolated by a `MatchRules`
 - **Random Duel:** deterministic seed chooses fighters, costumes and eligible competitive stage, then advances between rounds.
 - **Custom:** bounded per-player HP, timer, best-of, shield rules, aerial jumps/dash, damage, knockback and randomization.
 
-The host owns private-room setup. Any rules change clears the guest's ready state; the guest must confirm the synchronized rules. Rules are stored in lobby state and used to construct the same simulation on both peers. The Worker stores the rules JSON using migration `0002_school_rulesets.sql`.
+The host owns private-room setup. Ready locks the fighter and costume through later stage and rules changes. Rules are stored in lobby state and used to construct the same simulation on both peers. The Worker stores the rules JSON using migration `0002_school_rulesets.sql`.
 
 ## Editing
 
@@ -77,3 +77,9 @@ Karasu deals half the usual HP damage, rounded up per hit, including Gale, Cresc
 Karasu takes off in two frames and has one frame of ordinary landing lag. Aerial attacks still carry their usual landing penalties. He short-hops out of ground dashes, bursts forward in the air and double-jumps to intercept high targets. On the first two clean sword hits he can immediately cancel into a rising air dash at seven units per frame, even from a grounded strike. This requires air dashing to be enabled. He aims once after directional influence resolves, then brakes into a neutral, forward or up aerial using the current hit trajectory. Pursuit is vulnerable. A shielded strike cannot trigger it.
 
 Three linked hits on a surviving opponent trigger Crescent, a protected 12-frame arcing cut that holds the target until frame six, strikes once for 12 base damage, leaves a floating 武 (“martial”) seal and returns Karasu to his starting position. A trade on hit three prevents the confirm. His spotlight uses sparse shide zig-zags, inspired by paper streamers on Shinto sacred ropes, in place of orbiting confetti. Post-match coach dialogue has been removed; the result actions remain.
+
+### Repeated jabs and down tilts
+
+During one uninterrupted combo, each landed jab hit counts for one point and each down tilt counts for two. If the string includes a jab, reaching six points triggers the vertical escape anywhere. A full jab string followed by down tilt and one more jab is enough. Restarting jab also counts. Pure down tilts trigger the escape on the third consecutive hit against a wall. Ren's third consecutive down tilt otherwise uses ordinary launch and hitstun.
+
+An unrelated damaging move or the victim leaving hitstun resets the count. The triggering hit still deals damage. A surviving victim can act as soon as hitstop ends.

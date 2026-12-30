@@ -1,3 +1,4 @@
+import { canDropThrough } from "./stage";
 import { footwork } from "./footwork";
 import { K, type Game } from "./api";
 import { jumpSquat, hasGaleForce, roster, rules, fighterStats } from "./sim";
@@ -305,7 +306,7 @@ export function bot(level = 1, seed = 873, delay = [21, 17, 14, 12][level]) {
         const cancel = !(f.prev & steer) && g.tick - lastTap <= rules.tap;
         hold(cancel ? 0 : steer, 2);
       } else hold(steer, precise ? 2 : pause);
-    } else if (f.platform > 0 && dy < -28) {
+    } else if (canDropThrough(g.stage, f.platform) && dy < -28) {
       hold(down, 1);
       hold(toward, 5);
     } else if (

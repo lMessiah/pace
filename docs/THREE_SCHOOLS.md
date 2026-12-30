@@ -74,7 +74,7 @@ Current DI settings are None, Inward, Outward, Up, Down, Up-In, Up-Out, Down-In,
 
 `MatchRules` is carried by every Game and cloned into rollback snapshots. `presetRules` constructs Standard, One Cut, Blitz, Endurance, Iron Duel, Mirror, King of the Hill, Classic and Random Duel. The Custom editor bounds HP (1–999), time (0–360 seconds), damage/knockback (0.25–3.0) and best-of (1/3/5). Standard remains 100 HP, 90 seconds, guard and aerial movement, best-of-three.
 
-The host sets room rules. Guest readiness requires an exact rules payload match; updates clear the guest's ready state. Node rooms carry the config in lobby state. The hosted Worker persists it in D1 via `drizzle/0002_school_rulesets.sql`. A match seed is derived from the room rules and match number; round resets advance that seed consistently.
+The host sets room rules. Guest readiness requires an exact rules payload match; updates preserve locked selections. Node rooms carry the config in lobby state. The hosted Worker persists it in D1 via `drizzle/0002_school_rulesets.sql`. A match seed is derived from the room rules and match number; round resets advance that seed consistently.
 
 ## Verification commands
 

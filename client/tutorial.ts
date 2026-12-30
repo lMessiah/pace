@@ -300,7 +300,7 @@ export const tutorialLessons: TutorialLesson[] = [
     steps: ["The dummy begins just inside your forward slash's reach.", "Tap Forward + Attack without walking into it.", "Aim for the outer 25% of the blade."],
     stage: 1,
     start: { x: 200, platform: 0, face: 1 },
-    dummy: { x: 236 },
+    dummy: { x: 243 },
     rule: "spacingTip",
   },
   {
@@ -529,6 +529,7 @@ export function prepareTutorial(g: Game, lesson: TutorialLesson): TutorialRun {
     stats: { dealt: 0, received: 0, sword: 0, combos: 0, sweet: 0, blocks: 0, breaks: 0, techs: 0 },
   });
   if (lesson.shieldStart) {
+    player.infiniteGuard = lesson.dummyInput === "mixup";
     player.state = "shield";
     player.prev = K.shield;
     player.guard = 0;

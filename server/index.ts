@@ -298,26 +298,16 @@ wss.on("connection", (ws, req) => {
       const requestedRules=normalizeRules(m.ruleset);
       if(requestedRules.bestOf!==m.bestOf) { send(ws,{type:"error",error:"Ruleset and match format disagree"}); return; }
       const sameRules=JSON.stringify(requestedRules)===JSON.stringify(r.ruleset);
-      // Changing stage invalidates a rival's earlier consent, including
-      // an in-flight ready message referencing a previous stage.
-      if (i === 0 && m.stage !== r.stage) {
+      if (i === 0) {
         r.stage = m.stage;
-        if (r.seats[1]) r.seats[1].ready = false;
-      }
-      if (i === 0 && m.bestOf !== r.bestOf) {
         r.bestOf = m.bestOf;
-        if (r.seats[1]) r.seats[1].ready = false;
+        r.ruleset = requestedRules;
       }
-      if(i===0&&!sameRules){r.ruleset=requestedRules;r.bestOf=requestedRules.bestOf;if(r.seats[1])r.seats[1].ready=false;}
-      s.id = m.id;
-      s.costume = m.costume;
-      // Seat 1 cannot choose these values and can still be looking at the
-      // previous lobby snapshot when it presses Ready. Use the room's
-      // authoritative stage/format for that seat.
-      s.ready =
-        m.ready === true &&
-        (i === 1 || (m.stage === r.stage && m.bestOf === r.bestOf));
-      if(i===1&&(!sameRules||m.bestOf!==r.bestOf))s.ready=false;
+      if (!s.ready) {
+        s.id = m.id;
+        s.costume = m.costume;
+        s.ready = m.ready === true && (i === 0 || sameRules);
+      }
       r.touched = Date.now();
       if (r.seats.every((p) => p?.ready && p.socket)) {
         if (r.ruleset.preset === "challenge-master" && (Number(r.seats[0]!.id === 9) + Number(r.seats[1]!.id === 9) !== 1)) {

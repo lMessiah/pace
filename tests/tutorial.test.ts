@@ -126,7 +126,7 @@ test("SHFFL lesson grades a short hop, aerial, post-aerial fastfall and landing"
 });
 
 test("spacing lessons grade real blade-tip and hilt contact", () => {
-  for (const [id, zone] of [["spacing-tip", 0.9], ["spacing-hilt", 0.219]] as const) {
+  for (const [id, zone] of [["spacing-tip", 0.9], ["spacing-hilt", 0.137]] as const) {
     const { game, run } = drill(id);
     const before = game.p[0].stats.sword;
     for (let i = 0; i < 24 && game.p[0].stats.sword === before; i++) {

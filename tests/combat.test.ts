@@ -505,7 +505,7 @@ test("shield hitstop and attacker hitstun open reaction punishes, including for 
   until(akiHit, () => akiHit.events.some((event) => event.type === "block"), A, S);
   assert.equal(rei.guard, 5, "Aki's −15% inflicted shieldstun lets the defender act earlier");
 
-  for (const [attackerId, defenderId, advantage] of [[5, 5, 9], [5, 8, 12], [1, 5, 10]] as const) {
+  for (const [attackerId, defenderId, advantage] of [[5, 5, 7], [5, 8, 12], [1, 5, 9]] as const) {
     const punish = create(attackerId, defenderId, true, 1), [forward, guard] = punish.p;
     forward.x = 200; guard.x = 235; guard.state = "shield"; guard.prev = S;
     step(punish, R | A, S);
@@ -811,7 +811,7 @@ test("fresh down after apex triggers fast fall, even in an aerial, until landing
 test("launch angles and per-move force send most sword hits higher", () => {
   const expected: Record<string, [number, number]> = {
     jab: [24, 1.04], second: [24, 1.04], third: [39, 1.04],
-    forward: [35, 1.05], up: [87, 1.62], low: [20, 1.04],
+    forward: [45, 1.2], up: [87, 1.62], low: [20, 1.04],
     rush: [50, 1.05], nair: [45, 1.04], fair: [50, 1.05],
     bair: [30, 1.05], uair: [87, 1.02], dair: [82, 0.75],
   };
@@ -884,7 +884,7 @@ test("all directional attacks use authored active windows and constant blade len
         n > m.startup && n <= m.startup + m.active,
         name + " " + n,
       );
-      near(Math.hypot(hand.x - tip.x, hand.y - tip.y), bladeLength);
+      near(Math.hypot(hand.x - tip.x, hand.y - tip.y), bladeLength + (name === "low" ? 13 : name === "forward" ? 7 : 0) * Math.min(1,n/m.startup,(m.startup+m.active+m.recovery-n)/m.recovery));
       assert.deepEqual(f.blade, pose(f));
       step(g, 0, 0);
     }
@@ -966,9 +966,9 @@ test("crouch lowers hurt circles, angled strikes have different poses", () => {
 });
 test("same collision, opposite sweetspots. Neutral fighter has no multiplier", () => {
   for (const [d, damages] of [
-    [12, [12, 11, 13]],
-    [24, [12, 11, 12]],
-    [36, [14, 11, 12]],
+    [12, [14, 13, 16]],
+    [24, [14, 13, 15]],
+    [43, [17, 13, 14]],
   ] as const) {
     for (const [id, dmg] of damages.entries()) {
       const g = duel(d, id),
@@ -976,8 +976,8 @@ test("same collision, opposite sweetspots. Neutral fighter has no multiplier", (
       until(g, () => !!g.stop, R | A);
       assert.equal(100 - b.hp, dmg);
       assert.ok(a.zone >= 0 && a.zone <= 1);
-      assert.equal(a.stats.sweet, +((id === 0 && d === 36) || (id === 2 && d >= 12 && d <= 24)));
-      assert.equal(g.stop, a.stats.sweet ? 7 : 5);
+      assert.equal(a.stats.sweet, +((id === 0 && d === 43) || (id === 2 && d >= 12 && d <= 24)));
+      assert.equal(g.stop, rules.freeze.strong);
       if (a.stats.sweet) assert.ok(b.left >= 36 && b.left <= 46);
       run(g, 25, R | A);
       assert.equal(a.stats.sword, 1);
@@ -1021,8 +1021,9 @@ test("bubble blocks once per swing, finite push, release, regen and break lockou
   run(g, 65);
   assert.equal(b.shield, b.maxShield);
   until(g, () => !!b.broken, 0, S, 430);
-  assert.equal(b.broken, 180);
-  run(g, 179, 0, S);
+  assert.equal(b.broken, 60);
+  assert.equal(b.state, "paralyzed");
+  run(g, 59, 0, S);
   assert.equal(b.broken, 1);
   assert.notEqual(b.state, "shield");
   step(g, 0, S);
@@ -1314,8 +1315,191 @@ test("Blade power ramps from center and scales real launch once", () => {
       for (const game of [g, base]) until(game, () => !!game.stop, R | A);
       const mult = bladeMultiplier(id, g.p[0].zone);
       near(g.p[1].power, base.p[1].power * mult, .005);
-      const opening = Math.round(11 * mult * 1.1);
+      const opening = Math.round(moves.forward.damage * mult * 1.1);
       assert.equal(100 - g.p[1].hp, id === 9 ? Math.round(opening / 2) : opening);
+    }
+  }
+});
+
+test("fresh attacks chain through misses and held guard", () => {
+  for (const guard of [0, S]) {
+    const g = duel(guard ? 20 : 180);
+    for (const move of ["jab", "second", "third"]) {
+      step(g, A, guard);
+      until(g, () => g.p[0].move === move && g.p[0].t >= 7 && !g.stop, 0, guard);
+    }
+    assert.equal(g.p[1].hp, 100);
+    if (guard) assert.equal(g.p[1].stats.blocks, 3);
+  }
+});
+
+test("Karasu can release after takeoff for a short hop", () => {
+  const tap = duel(180, 9), held = duel(180, 9);
+  run(tap, 4, J);
+  run(held, 5, J);
+  assert.equal(tap.p[0].state, "rise");
+  step(tap, 0, 0);
+  assert.ok(tap.p[0].short && tap.p[0].vy > held.p[0].vy);
+});
+
+test("all five Tidebound planks block drops and allow walking across seams", () => {
+  const g = create(0, 1, true, boatStage);
+  assert.deepEqual(g.platforms.map(p => p.y), [190,207,216,207,190]);
+  const [a,b] = g.p;
+  for (const [platform,p] of g.platforms.entries()) {
+    Object.assign(a,{platform, x:p.x + p.w/2, y:p.y});
+    step(g, D, 0);
+    assert.equal(a.platform, platform);
+    assert.equal(a.state, "crouch");
+    step(g, 0, 0);
+  }
+  Object.assign(a,{platform:0, x:48, y:190});
+  Object.assign(b,{platform:4, x:409, y:190});
+  const walked = new Set<number>();
+  for (let n=0; n<200; n++) {
+    step(g,R,0);
+    walked.add(a.platform);
+  }
+  assert.deepEqual([...walked], [0,1,2,3,4]);
+});
+
+test("Ren's launcher holds through landing and a close up tilt clips its peak", () => {
+  for (const follow of [false,true]) {
+    const g = duel(12,2), [a,b] = g.p;
+    step(g,A|D,0);
+    until(g, () => !!b.renLauncher);
+    run(g,g.stop,0,R);
+    const x = b.x;
+    let height = 0;
+    for (let n=0; n<60; n++) {
+      step(g,follow && n===9 ? A|U : 0, n%2 ? R|S|J|A : 0);
+      height = Math.max(height,231-b.y);
+      if (b.combo === 2 || b.platform >= 0) break;
+      assert.equal(b.state,"hit");
+      assert.equal(b.x,x);
+    }
+    assert.ok(height >= 54 && height < 55);
+    if (follow) {
+      assert.equal(a.move,"up");
+      assert.equal(b.combo,2);
+      assert.ok(!b.renLauncher);
+      assert.ok(b.y < 178);
+    } else {
+      assert.equal(b.platform,0);
+      assert.equal(b.left,4);
+      assert.equal(b.stats.techs,0);
+      run(g,4);
+      assert.equal(b.state,"hit");
+      step(g,0,0);
+      assert.notEqual(b.state,"hit");
+    }
+  }
+});
+
+test("linked wall lows and two complete jab strings launch into actionable air", () => {
+  for (const training of [true, false]) for (const low of [true, false]) {
+    const g = create(1, 9, training, 1);
+    g.phase = "fight";
+    g.wait = 0;
+    const [a, b] = g.p;
+    const side = training ? 1 : -1;
+    b.x = training ? 450 : 30;
+    a.x = b.x - side * 22;
+    a.face = side;
+    b.face = -side;
+    for (let n = 0; n < 100 && !g.events.some(e => e.type === "escape"); n++)
+      step(g, n % 2 ? 0 : A | (low ? D : 0), 0);
+    assert.equal(a.stats.sword, low ? 3 : 6);
+    assert.equal(b.state, "rise");
+    assert.equal(b.left, 0);
+    assert.equal(b.vx, 0);
+    assert.equal(b.platform, -1);
+    assert.equal(b.combo, 0);
+    run(g, g.stop);
+    for (const input of [A, J, S, K.dash]) {
+      const copy = structuredClone(g);
+      step(copy, 0, input);
+      const victim = copy.p[1];
+      if (input === J) assert.equal(victim.jumps, b.jumps - 1);
+      else assert.equal(victim.state, input === A ? "attack" : input === S ? "shield" : "dash");
+    }
+    assert.ok(a.flick);
+    const startX = b.x;
+    run(g,4);
+    assert.ok(a.blade.tip.y < a.y - 48);
+    assert.equal(a.blade.active,false);
+    until(g, () => b.vy >= 0);
+    assert.equal(b.x, startX);
+    const jump = duel(180);
+    until(jump, () => jump.p[0].platform < 0, J);
+    until(jump, () => jump.p[0].vy >= 0);
+    step(jump, J, 0);
+    until(jump, () => jump.p[0].vy >= 0);
+    assert.ok(b.y < jump.p[0].y - 40);
+  }
+});
+
+test("midstage lows and separate wall combos never accumulate an escape", () => {
+  for (const wall of [false, true]) {
+    const g = duel(22), [a,b] = g.p;
+    if (wall) { a.x = 428; b.x = 450; }
+    else g.ruleset.knockback = 0.25;
+    for (let n = 0; n < 50; n++) {
+      step(g, n % 2 ? 0 : A | D, 0);
+      assert.ok(!g.events.some(e => e.type === "escape"));
+      if (wall && n === 22) run(g, 50);
+    }
+    assert.ok(a.stats.sword >= 3);
+  }
+});
+
+test("Ren only launches the first two linked lows and retains the wall escape", () => {
+  for (const wall of [false, true]) {
+    const g = duel(32, 2), [ren, victim] = g.p;
+    if (wall) { ren.x = 418; victim.x = 450; }
+    for (let frame = 0; frame < 90 && ren.stats.sword < 3; frame++) {
+      const hits = ren.stats.sword;
+      step(g, frame % 40 === 0 ? A | D : 0, 0);
+      if (ren.stats.sword > hits && hits < 2) {
+        assert.equal(victim.renLauncher, true);
+        assert.equal(victim.vx, 0);
+      }
+    }
+    assert.equal(ren.stats.sword, 3);
+    assert.ok(!victim.renLauncher);
+    if (wall) {
+      assert.equal(victim.state, "rise");
+      assert.ok(g.events.some(e => e.type === "escape"));
+    } else {
+      assert.equal(victim.combo, 3);
+      assert.equal(victim.left, 21);
+      assert.ok(victim.vx > 0);
+      near(victim.ny, -Math.sin(moves.low.angle * Math.PI / 180));
+      run(g, 50);
+      assert.equal(victim.consecutiveLows, undefined);
+      victim.x = ren.x + 32;
+      until(g, () => !!victim.renLauncher, A | D);
+    }
+  }
+});
+
+test("alternating jabs and lows cannot restart the escape count", () => {
+  for (const sequence of ["ljlj", "jljl", "lljj", "jjjlj", "ljll", "jjjjjj"]) {
+    for (const wall of [true, false]) {
+      const g = duel(22), [a,b] = g.p;
+      if (wall) { a.x = 428; b.x = 450; }
+      else g.ruleset.knockback = .25;
+      let next = 0;
+      for (let frame = 0; frame < 135; frame++) {
+        const move = !g.stop && !a.left ? sequence[next++] : undefined;
+        step(g, move === "l" ? D | A : move === "j" ? A : 0, 0);
+        if (g.events.some(e => e.type === "escape")) break;
+      }
+      assert.equal(a.stats.sword, sequence.length, sequence);
+      assert.equal(b.state, "rise", sequence);
+      assert.equal(b.left, 0);
+      assert.ok(a.flick);
+      assert.equal(b.loopPressure, undefined);
     }
   }
 });
