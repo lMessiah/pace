@@ -1,5 +1,7 @@
 import "./style.css";
 import { create, step, roster, schools, schoolPassives, fighterConfig, fighterStats, bladeMultiplier, presetRules, rulesetNames, rules, tokiId, karasuId } from "../shared/sim";
+import { cheatAccount } from "../shared/api";
+import { musicSettings, musicVolume } from "./music";
 import type { MatchRules, RulesetId } from "../shared/api";
 import type { Game } from "../shared/api";
 import { bot, clockOpponent, grandmaster } from "../shared/cpu";
@@ -12,7 +14,7 @@ import {
   resetEffects,
 } from "./art";
 import { Net, account, type Profile } from "./net";
-import { ShieldPunisherDummy } from "./training-dummy";
+import { ShieldPunisherDummy, trainingContact } from "./training-dummy";
 import { dojoChallenges, dojoTrialsCleared, newDojoRun, observeDojo, type DojoChallenge, type DojoCategory, type DojoRun } from "./dojo";
 import { createDojoOpponent } from "./dojo-opponent";
 import { clockStage, zenCourtyardStage, zenGardenStage } from "../shared/stage";
@@ -253,7 +255,7 @@ function home() {
   bar.innerHTML = "";
   history.replaceState(null, "", "/");
   ui.innerHTML =
-    '<span class="homeVersion">version 1.5.0</span><nav>' +
+    '<span class="homeVersion">version 1.7.0</span><nav>' +
     ["Play Online", "Play CPU", "Training", "Tutorial", "Dojo"]
       .map((s, i) =>
         btn(["online", "cpu", "training", "tutorial", "dojo"][i], icon(i % icons.length) + s, i ? "" : "primary"),
@@ -443,6 +445,7 @@ function settings() {
 <fieldset><legend>Accessibility</legend>${toggle("motion", "Reduced motion", pref.motion)}</fieldset>` +
       btn("schools", "Schools & Fighters") + btn("help", "How to Play"),
   );
+  musicSettings(modal);
 }
 const schoolOrder = [
   { id: "blade", fighters: [0, 2, 3] },
@@ -454,7 +457,7 @@ function exactEffect(kind: string, amount: number, strength: boolean) {
   const text: Record<string, (n: number) => string> = {
     bladeTip: (n) => `${n}% sword tip damage and knockback`, bladeHilt: (n) => `${n}% sword hilt damage and knockback`,
     shieldstunInflicted: (n) => `${n}% shieldstun inflicted`, groundDash: (n) => `${n}% ground dash speed`,
-    extraAirJump: () => "one extra aerial jump", noAirShield: () => "cannot shield in the air",
+    extraAirJump: () => "one extra aerial jump and higher up tilt / up air launches", groundShieldDrain: () => "ground shield drains 2× faster while held and on block",
     airDrift: (n) => `${n}% horizontal air drift`, airAcceleration: (n) => `${n}% horizontal aerial acceleration`, groundAcceleration: (n) => `${n}% horizontal ground acceleration`,
     directionalInfluence: (n) => `${n}% DI · slight hitstun drift`, tiltRecovery: (n) => `+${n}% tilt endlag`,
     shieldstunReceived: (n) => `${n}% ${strength ? "less" : "more"} shieldstun received`, jumpHeight: (n) => `${n}% jump height`,
@@ -475,8 +478,8 @@ function selectedFighterSummary(id: number, activeRules=matchRules) {
     ${karasuControls()}
   </details>`;
   const f = fighterConfig[id], school = schools[f.school];
-  const disabled=(kind:string)=>(kind==="shieldDurability"||kind==="shieldstunReceived")&&!activeRules.shield||(kind==="noAirShield")&&(!activeRules.shield||!activeRules.airShield)||(kind==="extraAirJump")&&!activeRules.aerialJumps;
-  const note=[f.strength,f.weakness].filter(e=>disabled(e.kind)).map(e=>`${e.kind==="extraAirJump"?"Aerial jumps are disabled":e.kind.includes("shield")||e.kind==="noAirShield"||e.kind==="fragileGuard"?"Shielding is disabled by these rules":"This effect is disabled"}.`)[0];
+  const disabled=(kind:string)=>(kind==="shieldDurability"||kind==="shieldstunReceived")&&!activeRules.shield||(kind==="groundShieldDrain")&&!activeRules.shield||(kind==="extraAirJump")&&!activeRules.aerialJumps;
+  const note=[f.strength,f.weakness].filter(e=>disabled(e.kind)).map(e=>`${e.kind==="extraAirJump"?"Aerial jumps are disabled":e.kind.includes("shield")||e.kind==="groundShieldDrain"||e.kind==="fragileGuard"?"Shielding is disabled by these rules":"This effect is disabled"}.`)[0];
   const passive=schoolPassives[f.school];
   const strength=f.strength.kind==="galeForce"?`Gale Force · ${exactEffect(f.strength.kind,f.strength.amount,true)}`:exactEffect(f.strength.kind,f.strength.amount,true);
   return `<section class="fighterDetail"><div class="schoolMark"><canvas width="24" height="24" data-school="${f.school}"></canvas><span>${school.name}</span></div><h2>${f.name.toUpperCase()} <small>${f.title}</small></h2><p class="schoolPassive" style="--school:${school.accent}"><b>${passive.name}</b> · ${passive.description}</p><p class="strength">${strength}</p><p class="weakness">${exactEffect(f.weakness.kind, f.weakness.amount, false)}</p>${note?`<small class="ruleCaveat">${note}</small>`:""}</section>`;
@@ -490,7 +493,7 @@ function schoolsGuide() {
     }).join("")}</section>`;
   }).join("");
   const master=fighterStats(karasuId);
-  popup("Schools & Fighters", `<p class="schoolBaseline">All nine share HP, sword, base frame data, hurtboxes, and baseline movement. Each also carries one school passive, one strength, and one weakness.</p><div class="schoolGrid">${columns}</div><div class="bladeDiagram"><b>Blade contact</b><span>HILT · 0–35%</span><i></i><span>35–75% · MIDDLE</span><i></i><span>75–100% · TIP</span></div><details class="schoolFrame"><summary>Exact passives and frame data</summary><p>${schoolPassives.blade.name}: +10% damage to the first unshielded hit of each combo; no extra launch or hitstun.</p><p>${schoolPassives.wind.detail}</p><p>${schoolPassives.mountain.detail}</p><p>Kaze · Gale Force: startup ${rules.galeForce.startup}; active and armored ${rules.galeForce.activeFirst}–${rules.galeForce.activeLast}; ${rules.galeForce.damage} damage; ${rules.galeForce.hitstun} hitstun; ${rules.galeForce.whiffRecovery}f whiff recovery. On hit it refreshes his aerial dash. Fragile Guard is −20% maximum shield and +30% shieldstun received. On shield, defender and attacker shieldstun modifiers multiply.</p><hr><p><b>Karasu Tengu · Dojo Grandmaster.</b> Uniform ×${bladeMultiplier(karasuId,1).toFixed(2)} blade strength, First Blood, Tailwind, Immovable, ${master.jumps+1} total jumps, Gale Force, ${Math.round(master.airDrift*100)}% air drift, ${Math.round(master.di*100)}% DI input weight, ${master.shieldMax} shield and ${Math.round((1-master.shieldstunReceived)*100)}% less shieldstun received. He inflicts 20% more shieldstun.</p>${karasuControls()}</details><div class="row">${btn("practiceSelected", "Train with " + (selected === karasuId ? "Karasu" : roster[selected].name), "primary")}</div>`, "Settings");
+  popup("Schools & Fighters", `<p class="schoolBaseline">All nine share HP, sword, base frame data, hurtboxes, and baseline movement. Each also carries one school passive, one strength, and one weakness.</p><div class="schoolGrid">${columns}</div><div class="bladeDiagram"><b>Blade contact</b><span>HILT · 0–35%</span><i></i><span>35–75% · MIDDLE</span><i></i><span>75–100% · TIP</span></div><details class="schoolFrame"><summary>Exact passives and frame data</summary><p>${schoolPassives.blade.name}: +10% damage to the first unshielded hit of each combo; no extra launch or hitstun.</p><p>${schoolPassives.wind.detail}</p><p>${schoolPassives.mountain.detail}</p><p>Kaze · Gale Force: startup ${rules.galeForce.startup}; active and armored ${rules.galeForce.activeFirst}–${rules.galeForce.activeLast}; ${rules.galeForce.damage} damage; ${rules.galeForce.hitstun} hitstun; ${rules.galeForce.whiffRecovery}f whiff recovery. On hit it refreshes his aerial dash. Fragile Guard is −20% maximum shield and +30% shieldstun received. On shield, defender and attacker shieldstun modifiers multiply.</p><hr><p><b>Karasu Tengu · Dojo Grandmaster.</b> Uniform ×${bladeMultiplier(karasuId,1).toFixed(2)} blade strength, First Blood, Tailwind, Immovable, ${master.jumps+1} total jumps, Gale Force, ${Math.round(master.airDrift*100)}% air drift, ${Math.round(master.di*100)}% DI input weight, ${master.shieldMax} shield and ${Math.round((1-master.shieldstunReceived)*100)}% less shieldstun received. He inflicts 20% more shieldstun and takes 25% more hitstun.</p>${karasuControls()}</details><div class="row">${btn("practiceSelected", "Train with " + (selected === karasuId ? "Karasu" : roster[selected].name), "primary")}</div>`, "Settings");
   modal.querySelectorAll<HTMLCanvasElement>("canvas[data-school]").forEach((el) => {
     const id = el.dataset.school as keyof typeof schools;
     schoolEmblem(el.getContext("2d")!, id, schools[id].accent);
@@ -546,9 +549,32 @@ function lobby() {
   if(n?.ruleset)matchRules=n.ruleset;
   const ruleIds=Object.keys(rulesetNames) as RulesetId[];
   const activeRules=n?.ruleset??matchRules;
+  const allowed = (n || mode === "cpu") && (location.hostname === "pace-terrace-duel.homelessalex.chatgpt.site" ||
+    (n ? n.names.some(cheatAccount) : cheatAccount(profile?.username)));
+  if (!allowed) delete matchRules.cheats;
+  const cheats = activeRules.cheats;
+  const locked = !!n && (n.i !== 0 || n.ready[0]);
+  const count = Object.values(cheats ?? {}).filter(Boolean).length;
+  const slider = (id:string, label:string, value:number, max:number) =>
+    `<label class="cheatSlider">${label}<output>${value}×</output>
+      <input id="${id}" type="range" min="0.05" max="${max}" step="0.05" value="${value}" ${locked?"disabled":""}></label>`;
+  const cheatPanel = allowed ? `<details class="cheats" ${document.querySelector(".cheats[open]")?"open":""}>
+    <summary>Cheats${count ? " · "+count : ""}</summary>
+    <div class="cheatGrid">
+      ${toggle("cheatCombo","Combo ∞",!!cheats?.combo,locked)}
+      ${toggle("cheatMoon","Gravity",!!cheats?.gravity,locked)}
+      ${cheats?.combo ? slider("cheatScale","Hitstun + DI",cheats.combo,10) : ""}
+      ${cheats?.gravity ? slider("cheatGravity","Gravity",cheats.gravity,3) : ""}
+      ${toggle("cheatPermanent","Forever Platform",!!cheats?.permanent,locked)}
+      ${toggle("cheatJumps","Infinite Jumps",!!cheats?.jumps,locked)}
+      ${toggle("cheatVampire","Vampire<small>Heal 50% of damage dealt</small>",!!cheats?.vampire,locked)}
+      ${toggle("cheatGlass","Glass Guard<small>One block breaks shield</small>",!!cheats?.glass,locked)}
+      ${toggle("cheatTurbo","Turbo<small>Half recovery on hit</small>",!!cheats?.turbo,locked)}
+    </div>
+    ${n?.i?"<small>Host controls match rules</small>":""}</details>` : "";
   const summary = rulesSummary(activeRules);
   const rulesPanel=`<section class="matchRules"><label>Ruleset<select id="ruleset" ${n?.i?"disabled":""}>${ruleIds.map((id,i)=>`<option value="${id}" ${activeRules.preset===id?"selected":""}>${rulesetNames[id]}</option>`).join("")}</select></label>${summary ? `<small>${summary}</small>` : ""}${activeRules.preset==="custom"?customRulesPanel(activeRules,n?.i===1):""}</section>`;
-  ui.innerHTML = `<h1>Choose your fighter</h1>
+  ui.innerHTML = `${cheatPanel}<h1>Choose your fighter</h1>
  ${
    n
      ? `<div class="row"><strong>Room ${n.code}</strong><label>Match <select id="bestOf" ${n.i ? "disabled" : ""}>${options(["Best of 1", "Best of 3", "Best of 5"], n.bestOf===1?0:n.bestOf===5?2:1)}</select></label>${btn("copy", "Copy invite link")}</div><p>${n.status || n.names.map((name, i) => (name ? name + (i === n.i ? " (you)" : "") + " · " + (!n.connected[i] ? "Offline" : n.ready[i] ? "Ready" : "Choosing") : "Waiting for rival…")).join(" &nbsp; / &nbsp; ")}</p>`
@@ -932,12 +958,32 @@ document.onclick = (e) => {
   const el = (e.target as HTMLElement).closest("button");
   if (el?.dataset.action) action(el.dataset.action).catch(error);
 };
+document.addEventListener("input", e => {
+  const input=e.target as HTMLInputElement;
+  if(input.matches(".cheatSlider input")) input.previousElementSibling!.textContent=input.value+"×";
+});
 document.onchange = (e) => {
   const el = e.target as HTMLInputElement,
     k = el.id,
     v = el.type === "checkbox" ? el.checked : +el.value;
-  if(k==="ruleset"){
-    matchRules=presetRules(el.value as RulesetId,(matchRules.seed+1)>>>0||1);matchRules.bestOf=pref.bestOf;
+  if(k.startsWith("cheat")){
+    const cheats = {...(matchRules.cheats ?? {
+      permanent:false, combo:0, gravity:0, jumps:false, vampire:false, glass:false, turbo:false
+    })};
+    if(k==="cheatPermanent") cheats.permanent=el.checked;
+    if(k==="cheatMoon") cheats.gravity=el.checked ? .5 : 0;
+    if(k==="cheatGravity") cheats.gravity=+el.value;
+    if(k==="cheatCombo") cheats.combo=el.checked?2:0;
+    if(k==="cheatScale") cheats.combo=+el.value;
+    if(k==="cheatJumps") cheats.jumps=el.checked;
+    if(k==="cheatVampire") cheats.vampire=el.checked;
+    if(k==="cheatGlass") cheats.glass=el.checked;
+    if(k==="cheatTurbo") cheats.turbo=el.checked;
+    matchRules={...matchRules,cheats:Object.values(cheats).some(Boolean)?cheats:undefined};
+    net?.select(selected,false,net.stage,matchRules.bestOf,pref.costume,matchRules);
+    lobby();
+  } else if(k==="ruleset"){
+    matchRules={...presetRules(el.value as RulesetId,(matchRules.seed+1)>>>0||1),cheats:matchRules.cheats};matchRules.bestOf=pref.bestOf;
     net?.select(selected,false,net.stage,matchRules.bestOf,pref.costume,matchRules);lobby();
   } else if(k.startsWith("rule")) {
     const r={...matchRules,preset:"custom" as const,hp:[...matchRules.hp] as [number,number]};
@@ -1177,17 +1223,18 @@ function tick() {
     }
   }
   if (g.training && mode === "training") {
-    const [a, b] = g.p;
-    if (g.events.some((e) => ["hit", "sweet", "block"].includes(e.type))) {
-      adv = (b.guard || b.left) - (a.guard || a.left);
-      if (a.stats.dealt > damage) combo = b.combo;
-      damage = a.stats.dealt;
+    const contact = trainingContact(g);
+    if (contact) {
+      adv = contact.advantage;
+      combo = contact.combo ?? combo;
+      damage = contact.damage;
     }
   }
 }
 let last = performance.now(),
   acc = 0;
 function draw(t: number) {
+  musicVolume(!!game && !ended && !paused && !modal.open);
   acc += Math.min(125, t - last)/(mode==="tutorial"&&tutorialSlow?2:1);
   last = t;
   while (acc >= 1000 / 60) {
@@ -1232,7 +1279,7 @@ function draw(t: number) {
       mode === "tutorial" && tutorialRun
         ? tutorialStatus(tutorialRun)
         : g.training
-          ? `${paused ? "Paused · " : ""}${damage} dmg · ${combo} hits · ${adv >= 0 ? "+" : ""}${adv}f${bladeReadout}`
+          ? `${paused ? "Paused · " : ""}${damage} dmg · ${combo} ${combo === 1 ? "hit" : "hits"} · ${adv >= 0 ? "+" : ""}${adv}f${bladeReadout}`
           : [connection, comboReadout].filter(Boolean).join(" · ");
     const infoElement = document.getElementById("info");
     if (infoElement) {
@@ -1276,7 +1323,7 @@ function draw(t: number) {
         return;
       }
       const won = g.winner === (net?.i || 0);
-      if (profile && !net && g.ruleset.preset==="standard")
+      if (profile && !net && !g.ruleset.cheats && g.ruleset.preset==="standard")
         account("cpu", { id: selected, won, stats: g.p[0].stats }).catch(error);
       bar.innerHTML = matchReport(g, net?.names || [profile?.username || "You", g.p[1].id===tokiId?"Toki":g.p[1].id===karasuId?"Karasu · Grandmaster":"CPU"]);
       close();

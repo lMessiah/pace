@@ -839,3 +839,22 @@ input[type="range"] {
 @media (max-width: 520px) {
   #stage:has(.homeVersion) { padding-top: 38px; }
 }
+.select #ui { position: relative; }
+.cheats {
+  position: absolute; right: 0; top: 0; z-index: 4;
+  background: #101725; border: 1px solid #dfb26c; border-radius: 6px;
+  padding: 8px 12px; color: #ffe2a0; text-align: left;
+}
+.cheats summary { cursor: pointer; text-align: right; }
+.cheats[open] { width: min(390px, 98%); max-height: 75vh; overflow: auto; box-shadow: 0 8px 26px #0009; }
+.cheatGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+.cheatGrid label {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 6px;
+  padding: 7px; background: #1a2536; border-radius: 4px; cursor: pointer; font-size: 14px;
+}
+.cheatGrid label:has(:checked) { background: #324650; color: #fff4bf; }
+.cheatGrid small { grid-column: 1; color: #bac9d7; font-size: 12px; }
+.cheatGrid input[type=checkbox] { grid-column: 2; grid-row: 1 / span 2; margin: 0; accent-color: #efbe69; }
+.cheatSlider, .cheatGrid input[type=range] { grid-column: 1 / -1; }
+.cheatGrid input[type=range] { width: 100%; margin: 2px 0; accent-color: #efbe69; }
+@media(max-width: 720px) { .select #ui:has(.cheats) { padding-top: 42px; } }

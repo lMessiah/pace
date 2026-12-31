@@ -175,3 +175,16 @@ test("Worker keeps a ready guest locked through a mode change", async () => {
   assert.equal(changed.ids[1], 2);
   assert.equal(changed.ruleset.preset, "endurance");
 });
+
+test("only the testing host shares cheat rules with guests", async () => {
+  const testing = "https://pace-terrace-duel.homelessalex.chatgpt.site";
+  for (const url of [testing,origin]) {
+    const DB=new LocalD1();
+    const host=(await post(DB,"/api/room/create",{},url,url)).body;
+    const cheats={permanent:true,gravity:.45,jumps:true,vampire:true,glass:true,turbo:true,combo:3.25};
+    const pick={code:host.code,key:host.key,id:7,stage:0,bestOf:3,costume:0,ready:false,ruleset:{cheats}};
+    await post(DB,"/api/room/select",pick,url,url);
+    const guest=(await post(DB,"/api/room/join",{code:host.code,key:""},url,url)).body;
+    assert.deepEqual(guest.ruleset.cheats,url===testing?cheats:undefined);
+  }
+});

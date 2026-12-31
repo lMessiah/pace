@@ -118,6 +118,11 @@ function hud(c: C, g: Game, names: string[]) {
     );
     text(c, "" + Math.ceil(f.hp), flip(150), 242, gold, 2);
   });
+  if (g.phase === "intro") {
+    box(c, ink, 214, 216, 52, 52);
+    text(c, "ROUND " + (g.wins[0]+g.wins[1]+1), 240, 219, light, 1);
+    text(c, String(ceil(g.wait / 60)), 240, 227, gold, 8);
+  } else {
   box(c, ink, 217, 239, 46, 27);
   text(
     c,
@@ -135,10 +140,8 @@ function hud(c: C, g: Game, names: string[]) {
     box(c,"#ff785d",310-68*Math.min(1,g.hillPoints[1]/1800),222,68*Math.min(1,g.hillPoints[1]/1800),5);
     text(c,`${Math.floor(g.hillPoints[0]/60)}s  ·  ${Math.floor(g.hillPoints[1]/60)}s`,240,208,gold,2);
   }
-  const msg =
-    g.phase === "intro"
-      ? "ROUND " + (g.wins[0] + g.wins[1] + 1) + "  " + ceil(g.wait / 60)
-      : g.phase === "end" || g.phase === "over"
+  }
+  const msg = g.phase === "end" || g.phase === "over"
         ? g.winner === -1
           ? "DRAW - REPLAY"
           : names[g.winner]?.slice(0, 16) + " WINS"

@@ -461,27 +461,41 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     c.rotate(-Math.PI * .5 * spin);
     c.translate(0, 15);
   }
+  if (id === 1 && s === "crouch" && f.platform >= 0) {
+    const pulse = sin(t * .14);
+    disc(c, p[1] + "48", 0, -13, 16 + pulse);
+    ring(c, p[1], 0, -13, 16 + pulse, 1);
+    for (let j = 0; j < 10; j++) {
+      const age = (t + j * 13) % 32;
+      const dx = (j % 2 ? 1 : -1) * (12 + 5 * sin(age * .12 + j));
+      box(c, age < 22 ? p[1] : p[2], dx, -age, 2, 4 - age / 12);
+    }
+  }
   if (id === 6) {
     for (const side of [-1, 1]) {
       c.save();
       c.scale(side, 1);
-      for (let j = 3; j >= 0; j--) {
-        const x = 15 - j;
-        const y = -22 + j * 5 + bob;
-        const joint = 10;
-        line(c, ink, 2, -16 + bob, joint, y + 5, 6);
-        line(c, ink, joint, y + 5, x, y, 5);
+      c.translate(side * lean + 3, -19 + bob);
+      // Scene time stays at zero with reduced motion.
+      c.rotate(.45 * sin(time * (air ? .016 : .008)));
+      c.translate(-3, 0);
+      for (let j = 2; j >= 0; j--) {
+        const x = 13 - j;
+        const y = -6 + j * 3;
+        const joint = 8;
+        line(c, ink, 3, 0, joint, y + 3, 4);
+        line(c, ink, joint, y + 3, x, y, 4);
         const shade = j % 2 ? p[2] : p[3];
-        line(c, shade, 3, -16 + bob, joint, y + 5, 4);
-        line(c, shade, joint, y + 5, x, y, 3);
-        line(c, light, joint, y + 4, x, y - 1, 1);
+        line(c, shade, 3, 0, joint, y + 3, 2);
+        line(c, shade, joint, y + 3, x, y, 2);
+        line(c, light, joint, y + 2, x, y - 1, 1);
       }
       c.restore();
     }
   }
   // Trailing ties, a ribbon for Rei, knotted headband for Aki, torn mantle for Ren.
   const lift = fast || leanBack ? -1 : s === "rise" ? 1 : 0;
-  for (let k = 0; k < (id === 1 ? 2 : 1); k++) {
+  for (let k = 0; k < (id === 6 ? 0 : id === 1 ? 2 : 1); k++) {
     const len = id === 2 || id === 9 ? 17 : 18;
     for (let j = 0; j < len; j++) {
       const Y =

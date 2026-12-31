@@ -15,7 +15,7 @@ export {
 export type SchoolId = "blade" | "wind" | "mountain";
 export type FighterEffectKind =
   | "bladeTip" | "bladeHilt" | "shieldstunInflicted" | "groundDash"
-  | "extraAirJump" | "noAirShield" | "airDrift" | "airAcceleration" | "groundAcceleration"
+  | "extraAirJump" | "groundShieldDrain" | "airDrift" | "airAcceleration" | "groundAcceleration"
   | "directionalInfluence" | "tiltRecovery" | "shieldstunReceived"
   | "jumpHeight" | "crouchCancel" | "shieldDurability" | "galeForce" | "fragileGuard";
 export type FighterEffect = { kind: FighterEffectKind; amount: number };
@@ -53,7 +53,7 @@ export const fighterConfig: FighterDefinition[] = [
   { name: "Ren", title: "The Hilt", school: "blade", strength: { kind: "bladeHilt", amount: 0.2 }, weakness: { kind: "groundAcceleration", amount: 0.2 } },
   { name: "Kaede", title: "The Assault", school: "blade", strength: { kind: "shieldstunInflicted", amount: 0.2 }, weakness: { kind: "groundDash", amount: 0.15 } },
   { name: "Nami", title: "The Current", school: "wind", strength: { kind: "airDrift", amount: 0.2 }, weakness: { kind: "shieldstunReceived", amount: 0.2 } },
-  { name: "Tsubame", title: "The Swallow", school: "wind", strength: { kind: "extraAirJump", amount: 1 }, weakness: { kind: "noAirShield", amount: 1 } },
+  { name: "Tsubame", title: "The Swallow", school: "wind", strength: { kind: "extraAirJump", amount: 1 }, weakness: { kind: "groundShieldDrain", amount: 1 } },
   { name: "Daigo", title: "The Anchor", school: "mountain", strength: { kind: "directionalInfluence", amount: .5 }, weakness: { kind: "tiltRecovery", amount: 0.1 } },
   { name: "Kaze", title: "The Gale", school: "wind", strength: { kind: "galeForce", amount: 0 }, weakness: { kind: "fragileGuard", amount: 0.2 } },
   { name: "Iwa", title: "The Boulder", school: "mountain", strength: { kind: "shieldstunReceived", amount: 0.4 }, weakness: { kind: "jumpHeight", amount: 0.15 } },
@@ -87,7 +87,7 @@ export const roster = fighterConfig.map((fighter, id) => ({
   turnaround: schoolPassives[fighter.school].id === "tailwind" ? schoolPassives.wind.turnaround : 1,
   power: 1,
   jumps: 1 + (fighter.strength.kind === "extraAirJump" ? fighter.strength.amount : 0),
-  airShield: fighter.weakness.kind !== "noAirShield",
+  airShield: true,
   airDrift: effectFactor(id, "airDrift") * (schoolPassives[fighter.school].id === "tailwind" ? schoolPassives.wind.airSpeed : 1),
   airAcceleration: effectFactor(id, "airAcceleration") * (schoolPassives[fighter.school].id === "tailwind" ? schoolPassives.wind.acceleration : 1),
   di: fighter.strength.kind === "directionalInfluence" ? fighter.strength.amount : 0.35,
@@ -155,7 +155,7 @@ export const rules = {
   short: 4.5,
   double: 5.8,
   hitstunBonus: 1,
-  doubleJumpCancel: 12,
+  doubleJumpCancel: 3,
   buffer: 5,
   jumpCancel: 5,
   land: 3,
@@ -201,7 +201,17 @@ export function normalizeRules(raw:unknown):MatchRules {
   const base=presetRules(preset,Number.isSafeInteger(r.seed)?Math.max(1,Math.min(0x7fffffff,r.seed!)):1);
   const hp=Array.isArray(r.hp)&&r.hp.length===2?r.hp:base.hp;
   return {
-    ...base, hp:[Math.max(1,Math.min(999,Number(hp[0])||base.hp[0])),Math.max(1,Math.min(999,Number(hp[1])||base.hp[1]))],
+    ...base,
+    ...(r.cheats && { cheats: {
+      permanent: r.cheats.permanent === true,
+      gravity: Number.isFinite(r.cheats.gravity) && r.cheats.gravity > 0
+        ? Math.max(.05, Math.min(3, r.cheats.gravity)) : 0,
+      jumps: r.cheats.jumps === true,
+      vampire: r.cheats.vampire === true,
+      glass: r.cheats.glass === true,
+      turbo: r.cheats.turbo === true,
+      combo: Number.isFinite(r.cheats.combo) && r.cheats.combo > 0 ? Math.max(.05, Math.min(10, r.cheats.combo)) : 0,
+    }}), hp:[Math.max(1,Math.min(999,Number(hp[0])||base.hp[0])),Math.max(1,Math.min(999,Number(hp[1])||base.hp[1]))],
     timer:Math.max(0,Math.min(21600,Number.isInteger(r.timer)?r.timer!:base.timer)),
     bestOf:r.bestOf===1||r.bestOf===3||r.bestOf===5?r.bestOf:base.bestOf,
     shield:typeof r.shield==="boolean"?r.shield:base.shield,
@@ -441,30 +451,37 @@ function activateGale(g: Game, i: number) {
   if (!unlimitedGaleForce(f.id)) emit(g, i, "galeSpend", f.galeCharges, 0, f.galeCharges);
   return true;
 }
+const galePlantLag = (g: Game) => g.ruleset.cheats?.turbo
+  ? Math.ceil(R.galeForce.plantLag / 2) : R.galeForce.plantLag;
+
 function finishAirGale(g: Game, i: number) {
   const f = g.p[i];
   if (!hasGaleForce(f.id) || !f.galePlantPending || f.platform >= 0) return false;
   f.galePlantPending = false;
   const baseCount = platforms(g.stage, g.clock).length;
-  const previousOrder = g.galePlatforms.map((platform) => platform.owner);
-  const previousIndices = new Map(previousOrder.map((owner, index) => [owner, baseCount + index]));
-  const existing = g.galePlatforms.findIndex((platform) => platform.owner === i);
   const platform = { owner: i, x: round(Math.max(0, Math.min(480 - 44, f.x - 22))), y: f.y, w: 44 };
-  if (existing >= 0) g.galePlatforms[existing] = platform;
-  else g.galePlatforms.push(platform);
-  g.galePlatforms.sort((a, b) => a.owner - b.owner);
-  g.galePlatforms.forEach((entry, index) => {
-    const fighter = g.p[entry.owner];
-    if (previousIndices.get(entry.owner) === fighter.platform)
-      fighter.platform = baseCount + index;
-  });
+  if (g.ruleset.cheats?.permanent) {
+    f.platform = baseCount + g.galePlatforms.length;
+    g.galePlatforms.push(platform);
+  } else {
+    const previousOrder = g.galePlatforms.map((platform) => platform.owner);
+    const previousIndices = new Map(previousOrder.map((owner, index) => [owner, baseCount + index]));
+    const existing = g.galePlatforms.findIndex((platform) => platform.owner === i);
+    if (existing >= 0) g.galePlatforms[existing] = platform;
+    else g.galePlatforms.push(platform);
+    g.galePlatforms.sort((a, b) => a.owner - b.owner);
+    g.galePlatforms.forEach((entry, index) => {
+      const fighter = g.p[entry.owner];
+      if (previousIndices.get(entry.owner) === fighter.platform)
+        fighter.platform = baseCount + index;
+    });
+    f.platform = baseCount + g.galePlatforms.findIndex((p) => p.owner === i);
+  }
   g.platforms = composePlatforms(g);
-  f.platform = baseCount + g.galePlatforms.findIndex((p) => p.owner === i);
-  f.y = platform.y;
   f.vy = 0;
   f.fast = false;
   f.vx = 0;
-  state(f, "galePlant", R.galeForce.plantLag);
+  state(f, "galePlant", galePlantLag(g));
   emit(g, i, "galePlatform", platform.x + platform.w / 2, platform.y);
   emit(g, i, "galePlant");
   return true;
@@ -541,7 +558,7 @@ function masterTeleport(g: Game) {
         Object.assign(teleport, distantLanding(g, teleport.owner));
       else if (teleport.route === teleportRoute.behind)
         Object.assign(teleport, behindLanding(g, teleport.owner));
-      const landing = platforms(g.stage, g.clock)[teleport.platform];
+      const landing = (g.ruleset.cheats?.permanent ? composePlatforms(g) : platforms(g.stage, g.clock))[teleport.platform];
       if (landing) teleport.y = landing.y;
       boss.x = teleport.x;
       boss.y = teleport.y;
@@ -645,7 +662,7 @@ function capture(g: Game, f: Fighter, key: number) {
 function strike(f: Fighter, name: string) {
   if (f.move === "pursuit") f.vx *= 0.18;
   const m = moves[name];
-  // Up air can cancel the double-jump burst for twelve simulation frames.
+  // Up air can cancel the double-jump burst only immediately after takeoff.
   if (
     name === "uair" &&
     f.platform < 0 &&
@@ -680,7 +697,7 @@ function guardDrain(g: Game, i: number, cost: number) {
   f.shield =
     g.training && (g.infiniteShield || f.infiniteGuard)
       ? f.maxShield
-      : Math.max(0, round(f.shield - cost));
+      : Math.max(0, round(f.shield - cost * (f.id === 5 && f.platform >= 0 ? 2 : 1)));
   f.regen = S.delay;
   if (!f.shield) {
     f.broken = S.penalty;
@@ -711,7 +728,7 @@ function actions(g: Game, i: number) {
   if (isKarasu(f.id) && f.state === "rise" && f.doubleJumpAge < 0 &&
       f.t <= R.squat - jumpSquat(f.id) && !(f.prev & K.jump) && !f.short) {
     f.short = true;
-    f.vy = Math.max(f.vy, -jumpVelocity(f.id, R.short) + R.gravity * f.t);
+    f.vy = Math.max(f.vy, -jumpVelocity(f.id, R.short) + R.gravity * (g.ruleset.cheats?.gravity || 1) * f.t);
   }
   if (f.flick && !--f.flick) delete f.flick;
 
@@ -741,7 +758,9 @@ function actions(g: Game, i: number) {
       liftFrom:target.y, targetY:Math.max(R.ceiling + 23, target.y - 27) };
   }
   if (arc && f.left > 0) {
-    const t = ++f.t;
+    // Turbo compresses only the return path, preserving the impact and origin.
+    f.t += g.ruleset.cheats?.turbo && f.connected ? 2 : 1;
+    const t = f.t;
     f.left--;
     if (arc.liftFrom !== undefined && !f.spent) {
       target.y = round(arc.liftFrom + (arc.targetY - arc.liftFrom) * t / (moves.crescent.startup + 1));
@@ -839,7 +858,7 @@ function actions(g: Game, i: number) {
   }
   if (hasGaleForce(f.id) && f.state === "galePlant") {
     const baseCount = platforms(g.stage, g.clock).length;
-    const ownedPlatform = g.galePlatforms.findIndex((platform) => platform.owner === i);
+    const ownedPlatform = g.galePlatforms[f.platform - baseCount]?.owner === i ? f.platform - baseCount : -1;
     if (
       f.edge & K.down && ownedPlatform >= 0 &&
       f.platform === baseCount + ownedPlatform
@@ -1079,7 +1098,7 @@ function land(g: Game, i: number, j: number) {
   if (hasGaleForce(f.id) && f.galePlantPending) {
     f.galePlantPending = false;
     f.vx = 0;
-    state(f, "galePlant", R.galeForce.plantLag);
+    state(f, "galePlant", galePlantLag(g));
     emit(g, i, "galePlant");
     return;
   }
@@ -1103,7 +1122,7 @@ function physics(g: Game, i: number, old: Game["platforms"]) {
   // Small positional adjustment during hitstun leaves launch velocity and stun intact.
   const steer = f.state === "hit" && f.platform < 0 && fighterStats(f.id).di === .5;
   const dx = steer ? horizontal(f.prev) : 0, dy = steer ? vertical(f.prev) : 0;
-  const drift = .08 / (Math.hypot(dx, dy) || 1);
+  const drift = .08 * (g.ruleset.cheats?.combo || 1) / (Math.hypot(dx, dy) || 1);
   f.x = round(f.x + f.vx + dx * drift);
   if (f.x <= edge.min || f.x >= edge.max) {
     f.x = Math.max(edge.min, Math.min(edge.max, f.x));
@@ -1169,7 +1188,7 @@ function physics(g: Game, i: number, old: Game["platforms"]) {
     if (index >= 0) land(g, i, index);
     else if (galeSuspended) f.vy = 0;
     else {
-      f.vy = f.fast ? R.fast : round(Math.min(R.fall, f.vy + R.gravity));
+      f.vy = f.fast ? R.fast : round(Math.min(R.fall, f.vy + R.gravity * (g.ruleset.cheats?.gravity || 1)));
       if (f.vy >= 0 && f.state === "rise") state(f, "fall");
     }
   }
@@ -1213,7 +1232,7 @@ function hillControl(g: Game) {
   const winner=g.hillPoints.findIndex((n)=>n>=1800);
   if(winner>=0){g.winner=winner;g.wins[winner]++;finishRound(g);}
 }
-function direction(f: Fighter) {
+function direction(f: Fighter, influence: number) {
   if (f.groundedCancel) return;
   if (f.bladeLauncher) {
     f.platform = -1;
@@ -1225,9 +1244,9 @@ function direction(f: Fighter) {
   f.diX = x / n;
   f.diY = y / n;
   const weight = fighterStats(f.id).di * (f.galeLaunch ? 0.8 : 1);
-  const vx = (1 - weight) * f.nx + weight * f.diX,
-    vy = (1 - weight) * f.ny + weight * f.diY;
-  // Equal and opposite inputs cancel at 50% DI. Keep the original launch in that case.
+  const vx = (1 - weight) * f.nx + weight * influence * f.diX,
+    vy = (1 - weight) * f.ny + weight * influence * f.diY;
+  // Equal and opposite launch and DI vectors cancel. Keep the original launch in that case.
   const magnitude = Math.hypot(vx, vy);
   if (magnitude < 1e-8) {
     f.platform = -1;
@@ -1290,6 +1309,8 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
           : f.face;
     return { c, move, m, mult, side, block, gale, armored: galeArmorActive(o) };
   });
+  // Apply healing after both contacts so simultaneous hits cannot revive a KO.
+  const healing = [0, 0];
   hits.forEach((h, i) => {
     if (!h) return;
     const { c, m, mult, side, block, move, gale, armored } = h;
@@ -1311,7 +1332,7 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
       const mountainScale = fighterStats(o.id).mountain ? schoolPassives.mountain.shieldPushback : 1;
       o.vx = side * (1.8 + (gale ? moves.jab.damage : damage) * 0.19) * mountainScale;
       f.vx = -side * 1.35 * mountainScale;
-      guardDrain(g, 1 - i, shieldDamage);
+      guardDrain(g, 1 - i, g.ruleset.cheats?.glass ? o.maxShield : shieldDamage);
       if (gale) {
         f.galeHit = true;
         state(f, "galeRecovery", o.guard + S.release + R.galeForce.shieldAdvantage);
@@ -1326,6 +1347,10 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
     const cancel = hasFudo(o.id) && o.platform >= 0 && o.state === "crouch" &&
       (isKarasu(o.id) || aerial);
     const hpDamage = round((f.id === karasuId ? Math.round(damage * 0.5) : f.id === tokiId ? damage * 0.9 : damage) * (cancel ? 0.5 : 1));
+    if (g.ruleset.cheats?.turbo && !gale && !hits[1 - i]) {
+      f.left = Math.ceil(f.left / 2);
+      if (f.crescent) f.invuln = f.left + 1;
+    }
     const breakArmor = breakArmorActive(o);
     if (armored || breakArmor) {
       // Gale absorbs one impact. Break armor lasts through repeated hits.
@@ -1335,6 +1360,7 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
       f.stats.dealt = round(f.stats.dealt + dealt);
       o.stats.received = round(o.stats.received + dealt);
       o.hp = round(o.hp - dealt);
+      healing[i] = dealt / 2;
       f.stats.sword++;
       if (firstBlood) { g.report.neutral[i]++; g.report.roundNeutral[i]++; }
       g.report.roundDamage[i] = round(g.report.roundDamage[i] + dealt);
@@ -1348,6 +1374,7 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
     f.stats.dealt = round(f.stats.dealt + dealt);
     o.stats.received = round(o.stats.received + dealt);
     o.hp = round(o.hp - dealt);
+    healing[i] = dealt / 2;
     f.stats.sword++;
     if (sweet) f.stats.sweet++;
     const weak = gale || m!.damage <= 7,
@@ -1371,12 +1398,15 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
       g.report.neutral[i]++;
       g.report.roundNeutral[i]++;
     } else {
+      const ladder = f.id === 5 && (move === "up" || move === "uair");
+      const boost = g.ruleset.cheats?.combo || 1;
+      const launchScale = boost ** .01;
       const angle = ((gale ? R.galeForce.angle : m!.angle) * Math.PI) / 180;
       o.nx = Math.cos(angle) * side;
       o.ny = -Math.sin(angle);
       o.power = round(
         (gale ? R.galeForce.knockback : (move === "jab" || move === "second" ? R.launch.jab : R.launch.base + m!.damage * R.launch.scale) * mult * m!.force) *
-          fighterStats(f.id).outgoingKnockback * g.ruleset.knockback,
+          fighterStats(f.id).outgoingKnockback * g.ruleset.knockback * launchScale * (ladder ? (move === "up" ? 1.28 : 1.65) : 1),
       );
       o.vx = round(o.nx * o.power);
       o.vy = round(o.ny * o.power);
@@ -1402,10 +1432,11 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
         o.bladeLauncher = move;
         o.nx = o.vx = 0;
         o.ny = -1;
-        o.power = round(5.55 * g.ruleset.knockback);
+        o.power = round(5.55 * g.ruleset.knockback * launchScale);
         o.vy = -o.power;
         o.left = move === "low" ? 30 : 33;
       }
+      o.left = Math.ceil((o.left + (ladder ? 9 : 0)) * (isKarasu(o.id) ? 1.25 : 1) * boost);
     }
     if (gale) {
       f.galeHit = true;
@@ -1417,7 +1448,7 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
         // Grounded contact ends the dash immediately in the planted pose.
         f.state = "galePlant";
         f.t = 0;
-        f.left = R.galeForce.plantLag;
+        f.left = galePlantLag(g);
         f.move = "";
         f.connected = f.spent = false;
         f.vy = 0;
@@ -1482,6 +1513,9 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
       f.vx = f.vy = 0;
       f.invuln = f.left + 1;
     }
+  });
+  if (g.ruleset.cheats?.vampire) g.p.forEach((f,i) => {
+    if (f.hp > 0 && healing[i]) f.hp = Math.min(g.ruleset.hp[i], round(f.hp + healing[i]));
   });
 }
 // The stage and combat clock stop at KO. Only the winner integrates motion
@@ -1637,7 +1671,7 @@ export function step(g: Game, a: number, b: number) {
       for (const f of g.p) if (f.state === "hit" && !f.t) {
         if (g.masterTeleport?.route === teleportRoute.spike) {
           f.platform = -1;
-        } else direction(f);
+        } else direction(f, g.ruleset.cheats?.combo || 1);
       }
     return;
   }
@@ -1648,10 +1682,11 @@ export function step(g: Game, a: number, b: number) {
   masterTeleport(g);
   g.platforms = composePlatforms(g);
   for (let i = 0; i < 2; i++) {
+    if (g.ruleset.cheats?.jumps && g.ruleset.aerialJumps) g.p[i].jumps = fighterStats(g.p[i].id).jumps;
     actions(g, i);
     physics(g, i, platformsBefore);
   }
-  if (g.galePlatforms.length) {
+  if (!g.ruleset.cheats?.permanent && g.galePlatforms.length) {
     const baseCount = platforms(g.stage, g.clock).length;
     const stillOccupied = g.galePlatforms.filter((platform) => g.p[platform.owner].platform === baseCount + g.galePlatforms.findIndex((p) => p.owner === platform.owner));
     if (stillOccupied.length !== g.galePlatforms.length) {
@@ -1664,7 +1699,7 @@ export function step(g: Game, a: number, b: number) {
     f.blade = pose(f);
   }
   resolve(g, old, before);
-  if (g.galePlatforms.some((platform) => ["hit", "ko"].includes(g.p[platform.owner].state))) {
+  if (!g.ruleset.cheats?.permanent && g.galePlatforms.some((platform) => ["hit", "ko"].includes(g.p[platform.owner].state))) {
     retainGalePlatforms(g, g.galePlatforms.filter(p => !["hit", "ko"].includes(g.p[p.owner].state)));
   }
   hillControl(g);

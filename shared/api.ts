@@ -99,7 +99,17 @@ export type MatchReport = {
   roundDamage: number[];
 };
 export type RulesetId = "standard" | "one-cut" | "blitz" | "endurance" | "iron-duel" | "mirror" | "king-of-the-hill" | "classic" | "random-duel" | "custom" | "challenge-master";
+export const cheatAccount = (name?: string) => ["targical_j", "dev_n"].includes(name?.toLowerCase() ?? "");
 export type MatchRules = {
+  cheats?: {
+    permanent: boolean;
+    combo: number;
+    gravity: number;
+    jumps: boolean;
+    vampire: boolean;
+    glass: boolean;
+    turbo: boolean;
+  };
   preset: RulesetId;
   hp: [number, number];
   timer: number;

@@ -170,6 +170,8 @@ export function pose(f: Fighter): Blade {
         angle = 29;
         break;
       case "crouch":
+        angle = f.id === 1 ? 0 : -10;
+        break;
       case "squat":
         angle = -10;
         break;

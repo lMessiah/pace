@@ -33,6 +33,15 @@ function rulesFor(raw) {
   const hp=Array.isArray(raw.hp)&&raw.hp.length===2?raw.hp:out.hp;
   return {
     ...out,
+    ...(raw.cheats && {cheats:{
+      permanent:raw.cheats.permanent===true, gravity: Number.isFinite(raw.cheats.gravity) && raw.cheats.gravity > 0
+        ? Math.max(.05, Math.min(3, raw.cheats.gravity)) : 0,
+      jumps: raw.cheats.jumps === true,
+      vampire: raw.cheats.vampire === true,
+      glass: raw.cheats.glass === true,
+      turbo: raw.cheats.turbo === true,
+      combo:Number.isFinite(raw.cheats.combo)&&raw.cheats.combo>0?Math.max(.05,Math.min(10,raw.cheats.combo)):0
+    }}),
     hp:hp.map((n)=>Number.isFinite(n)?Math.max(1,Math.min(999,Math.round(n))):100),
     timer:Number.isInteger(raw.timer)?Math.max(0,Math.min(21600,raw.timer)):out.timer,
     bestOf:[1,3,5].includes(raw.bestOf)?raw.bestOf:3,
@@ -219,6 +228,7 @@ async function roomAPI(request, env, action) {
     if (!room || room.started) return fail("The match is already in progress", 409);
     const roomRules=rulesFor(safeJson(room.rules_json));
     const requestedRules=m.ruleset?rulesFor(m.ruleset):{...roomRules,bestOf:m.bestOf};
+    if(new URL(request.url).hostname !== "pace-terrace-duel.homelessalex.chatgpt.site") delete requestedRules.cheats;
     if(requestedRules.bestOf!==m.bestOf)return fail("Ruleset and match format disagree");
     if(m.id===9&&requestedRules.preset!=="challenge-master")return fail("Karasu is available only in Challenge the Master");
     const requestedJson=JSON.stringify(requestedRules);
@@ -303,7 +313,7 @@ export default {
         headers: {
           "content-type": "text/html; charset=utf-8",
           "cache-control": "no-cache",
-          "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://stun.cloudflare.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+          "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://stun.cloudflare.com; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
           "x-content-type-options": "nosniff",
           "referrer-policy": "same-origin",
         },

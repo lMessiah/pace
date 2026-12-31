@@ -66,3 +66,16 @@ export class ShieldPunisherDummy {
     return K.attack | aim;
   }
 }
+
+// Read the simulation's combo once per contact, even when a hit emits several effects.
+const hitEvents = new Set(["hit", "sweet", "galeHit"]);
+export function trainingContact(g: Game) {
+  const [player, dummy] = g.p;
+  const hit = g.events.some(e => e.i === 0 && hitEvents.has(e.type));
+  if (!g.events.some(e => hitEvents.has(e.type) || e.type === "block" || e.type === "galeBlock")) return;
+  return {
+    advantage: (dummy.guard || dummy.left) - (player.guard || player.left),
+    combo: hit ? dummy.combo : undefined,
+    damage: player.stats.dealt,
+  };
+}

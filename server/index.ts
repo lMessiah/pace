@@ -1,3 +1,4 @@
+import { cheatAccount } from "../shared/api";
 import express from "express";
 import { createServer, type IncomingMessage } from "node:http";
 import { randomInt } from "node:crypto";
@@ -296,6 +297,7 @@ wss.on("connection", (ws, req) => {
       (m.bestOf === 1 || m.bestOf === 3 || m.bestOf === 5) && Number.isInteger(m.costume) && m.costume >= 0 && m.costume < 4
     ) {
       const requestedRules=normalizeRules(m.ruleset);
+      if (!r.seats.some(seat => cheatAccount(seat?.name))) delete requestedRules.cheats;
       if(requestedRules.bestOf!==m.bestOf) { send(ws,{type:"error",error:"Ruleset and match format disagree"}); return; }
       const sameRules=JSON.stringify(requestedRules)===JSON.stringify(r.ruleset);
       if (i === 0) {
@@ -348,7 +350,7 @@ function frame() {
     const g = t.game;
     if (g.phase === "over") {
       r.seats.forEach((s, i) => {
-        if (s?.name && g.ruleset.preset === "standard")
+        if (s?.name && !g.ruleset.cheats && g.ruleset.preset === "standard")
           try {
             record(s.name, "online", s.id, g.winner === i, g.p[i].stats);
           } catch {

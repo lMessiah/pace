@@ -813,6 +813,16 @@ export function surface(
   }
   for (let i = id === boatStage ? 0 : 1; i < layout.length; i++) {
     const { x, y, w } = layout[i];
+    if (id === 8 && layout[i].owner === undefined) {
+      box(c, "#1c1223", x-2, y-2, w+4, 10);
+      box(c, "#a12f31", x, y+2, w, 4);
+      box(c, "#fff3ba", x, y, w, 2);
+      for (const end of [x, x+w-6]) {
+        box(c, "#ffb94b", end, y+2, 6, 5);
+        box(c, "#fff3ba", end+2, y+7, 2, 3);
+      }
+      continue;
+    }
     box(c, ink, x - 1, y, w + 2, 7);
     box(c, ink, x + 4, y + 6, w - 8, 3);
     box(c, face, x, y + 1, w, 5);

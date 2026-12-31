@@ -67,7 +67,7 @@ test("nine fighters have one configured strength and weakness and exact derived 
   assert.equal(roster[3].shieldstunInflicted, 1.2);
   assert.equal(roster[3].groundDash, .85);
   assert.equal(roster[5].jumps, 2);
-  assert.equal(roster[5].airShield, false);
+  assert.equal(roster[5].airShield, true);
   assert.equal(roster[5].groundDash, 1.06);
   assert.equal(roster[5].ground, 1.06);
   assert.equal(roster[5].airDash, 1.06);
@@ -676,13 +676,13 @@ test("up air cancels the spent double jump's rise instead of carrying its launch
   assert.equal(f.move, "uair");
   assert.ok(f.vy > -1, "up air stops the remaining double-jump ascent");
 });
-test("up air cancels double jump throughout the twelve-frame input window only", () => {
+test("up air cancels double jump throughout the three-frame input window only", () => {
   const recent = duel(120), a = recent.p[0];
   run(recent, rules.squat + 2, J);
   step(recent, 0, 0);
   step(recent, J, 0);
-  run(recent, 10, 0, 0);
-  assert.ok(a.doubleJumpAge >= 10 && a.doubleJumpAge <= rules.doubleJumpCancel);
+  run(recent, 2, 0, 0);
+  assert.ok(a.doubleJumpAge >= 2 && a.doubleJumpAge <= rules.doubleJumpCancel);
   step(recent, A | U, 0);
   assert.equal(a.move, "uair");
   assert.equal(a.doubleJumpAge, -1);
@@ -1579,5 +1579,102 @@ test("Daigo and Karasu split launch direction evenly and drift slightly in hitst
     step(g, L, 0);
     near(f.vx, 4);
     near(f.vy, 0);
+  }
+});
+
+test("Tsubame ladders up tilt into two up airs", () => {
+  const g = duel(16, 5);
+  for (let t = 0; t < 90; t++) {
+    const input = [0,39,78].includes(t) ? U | A : (t >= 30 && t < 39) || t === 65 ? J : 0;
+    step(g, input, 0);
+  }
+  assert.equal(g.report.bestCombo[0], 3);
+});
+
+test("Tsubame doubles grounded shield costs including blocks", () => {
+  function cost(id: number, attack: boolean, air = false) {
+    const g = duel(24);
+    const target = g.p[1];
+    target.id = id;
+    if (air) Object.assign(target, {state:"fall", platform:-1, y:110});
+    run(g, 9, attack ? A : 0, S);
+    return target.maxShield - target.shield;
+  }
+  near(cost(5,false), 2 * cost(4,false));
+  assert.ok(cost(5,true) > cost(5,false));
+  near(cost(5,true), 2 * cost(4,true));
+  near(cost(5,false,true), cost(4,false,true));
+});
+
+test("Karasu hitstun and Combo ∞ scale independently, including blade launchers", () => {
+  function launch(id:number, combo:number) {
+    const g = duel(16, 0);
+    g.p[1].id=id;
+    g.ruleset.cheats={...noCheats,combo};
+    until(g,()=>g.p[1].state==="hit", U|A);
+    return g.p[1];
+  }
+  const base=launch(1,0);
+  assert.equal(launch(9,0).left,Math.ceil(base.left*1.25));
+  for (const scale of [.05,2,10]) {
+    const hit=launch(1,scale);
+    near(hit.power,base.power*scale**.01);
+    assert.equal(hit.left,Math.ceil(base.left*scale));
+  }
+});
+
+test("Forever Platform retains Gale surfaces after jumping away", () => {
+  const g=duel(120,7), [kaze,target]=g.p;
+  g.ruleset.cheats={...noCheats,permanent:true};
+  Object.assign(kaze,{x:200,y:205,platform:-1,state:"dash",move:"gale",t:4,left:8});
+  Object.assign(target,{x:224,y:205,platform:-1,state:"fall"});
+  until(g,()=>kaze.state==="galePlant");
+  run(g,12);
+  run(g,9,J);
+  assert.equal(kaze.platform,-1);
+  assert.equal(g.galePlatforms.length,1);
+  assert.equal(g.platforms[1].owner,0);
+});
+
+const noCheats = {
+  permanent:false, combo:0, gravity:0, jumps:false, vampire:false, glass:false, turbo:false
+};
+
+test("custom gravity and Infinite Jumps work together beyond the ordinary jump limit", () => {
+  const g=duel(120), f=g.p[0];
+  g.ruleset.cheats={...noCheats,gravity:.25,jumps:true};
+  Object.assign(f,{state:"fall",platform:-1,y:160,jumps:0,vy:0});
+  step(g,0,0);
+  near(f.vy,rules.gravity/4);
+  for(let i=0;i<3;i++) {
+    step(g,J,0);
+    assert.ok(f.vy < -5);
+    step(g,0,0);
+  }
+});
+
+test("Vampire heals on contact, Turbo shortens recovery and Glass Guard breaks on block", () => {
+  const g=duel(22), base=duel(22);
+  g.ruleset.cheats={...noCheats,vampire:true,turbo:true,glass:true};
+  g.p[0].hp=50;
+  until(g,()=>g.p[1].state==="hit",A);
+  until(base,()=>base.p[1].state==="hit",A);
+  near(g.p[0].hp,50+(100-g.p[1].hp)/2);
+  assert.equal(g.p[0].left,Math.ceil(base.p[0].left/2));
+  const guard=duel(22);
+  guard.ruleset.cheats=g.ruleset.cheats;
+  run(guard,9,A,S);
+  assert.ok(guard.p[1].broken>0);
+});
+
+test("Combo ∞ scales directional input relative to the original launch vector", () => {
+  for(const combo of [.05,1,2,10]) {
+    const g=duel(120), f=g.p[1];
+    g.ruleset.cheats={...noCheats,combo};
+    Object.assign(f,{state:"hit",t:0,left:20,nx:1,ny:0,power:5});
+    g.stop=1;
+    step(g,0,U);
+    near(-f.vy/f.vx,combo*.35/.65,.01);
+    near(Math.hypot(f.vx,f.vy),5);
   }
 });
