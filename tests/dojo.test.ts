@@ -1,18 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { K } from "../shared/api";
-import { create, step, tokiId } from "../shared/sim";
-import { clockStage, stages, platforms, zenCourtyardStage, zenGardenStage } from "../shared/stage";
+import { K, standardRules } from "../shared/api";
+import { create, step, tokiId, fairyId } from "../shared/sim";
+import { fairyStage, clockStage, stages, platforms, zenCourtyardStage, zenGardenStage } from "../shared/stage";
 import { dojoChallenges, dojoTrialsCleared, newDojoRun, observeDojo } from "../client/dojo";
 import { createDojoOpponent } from "../client/dojo-opponent";
 
-test("Dojo defines 24 categorized objectives with fixed gold, four CPU medal levels, and a final trial with optional preparation", () => {
-  assert.equal(dojoChallenges.length, 24);
+test("Dojo defines 25 categorized objectives with fixed gold, four CPU medal levels, and a final trial with optional preparation", () => {
+  assert.equal(dojoChallenges.length, 25);
   assert.equal(dojoChallenges.some((c) => c.id === "unbroken"), false);
   assert.equal(dojoChallenges.some((c) => c.id === "breadth"), false);
   assert.deepEqual([...new Set(dojoChallenges.map((c) => c.category))], ["Precision", "Movement", "Offense", "Defense", "Trials"]);
   assert.equal(dojoChallenges.filter((c) => c.kind === "fixed").length, 14);
-  assert.equal(dojoChallenges.filter((c) => c.kind === "duel").length, 10);
+  assert.equal(dojoChallenges.filter((c) => c.kind === "duel").length, 11);
   assert.ok(dojoChallenges.every((c) => c.target > 0 && c.objective && c.tip));
   const medals=Object.fromEntries(dojoChallenges.filter(c=>c.id!=="grandmaster").map(c=>[c.id,{medal:1}]));
   assert.equal(dojoTrialsCleared(medals),true);
@@ -122,4 +122,41 @@ test("The Clock uses Stillwater geometry and Toki has two air jumps and reduced 
   toki.x = player.x + 20;
   for (let frame = 0; frame < 12 && !game.stop; frame++) step(game, 0, K.attack);
   assert.equal(player.stats.received, 4.5);
+});
+
+
+test("Fairy arena puts Courtyard platforms against opposite walls", () => {
+  assert.deepEqual(platforms(fairyStage,0), [
+    {x:0,y:231,w:480}, {x:0,y:179,w:93}, {x:387,y:179,w:93},
+  ]);
+});
+
+test("Fairy floats once per airtime and can reverse direction during the float", () => {
+  const g = create(fairyId, 0, true, zenGardenStage);
+  const f = g.p[0];
+  Object.assign(f, {platform:-1, state:"fall", y:120});
+  step(g,K.down,0);
+  const jumps = f.jumps;
+  step(g,K.up | K.jump,0);
+  assert.equal(f.jumps,jumps);
+  assert.equal(f.floatFrames,89);
+  const y = f.y;
+  for (let t=0;t<10;t++) step(g,K.left,0);
+  assert.ok(f.vx < 0);
+  for (let t=0;t<79;t++) step(g,K.right,0);
+  assert.ok(f.vx > 0);
+  assert.equal(f.y,y);
+  assert.equal(f.floatFrames,0);
+  step(g,K.down,0);
+  step(g,K.up,0);
+  assert.equal(f.floatFrames,0);
+  assert.ok(f.y > y);
+});
+
+for (const stretch of [.1, .5, 2.5]) test(`sword stretch scales both blades by ${stretch}`, () => {
+  const cheats = {permanent:false,gravity:0,jumps:false,vampire:false,glass:false,turbo:false,combo:0,stretch};
+  const g = create(1,2,true,0,3,[0,0],undefined,{...standardRules,cheats});
+  step(g,0,0);
+  for (const {blade:{hand,tip}} of g.p)
+    assert.ok(Math.abs(Math.hypot(hand.x-tip.x,hand.y-tip.y)-29*stretch)<.01);
 });

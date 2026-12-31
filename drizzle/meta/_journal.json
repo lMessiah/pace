@@ -6,6 +6,7 @@
     { "idx": 1, "version": "7", "when": 1798410000000, "tag": "0001_roster_match_options", "breakpoints": true },
     { "idx": 2, "version": "7", "when": 1798500000000, "tag": "0002_school_rulesets", "breakpoints": true },
     { "idx": 3, "version": "7", "when": 1798586400000, "tag": "0003_master_seat", "breakpoints": true },
-    { "idx": 4, "version": "7", "when": 1798672800000, "tag": "0004_match_relay", "breakpoints": true }
+    { "idx": 4, "version": "7", "when": 1798672800000, "tag": "0004_match_relay", "breakpoints": true },
+    { "idx": 5, "version": "7", "when": 1798759200000, "tag": "0005_fairy_seat", "breakpoints": true }
   ]
 }

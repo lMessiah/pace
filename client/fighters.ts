@@ -7,7 +7,7 @@ import {
   bladeRadius,
   galeShoulder,
 } from "../shared/geometry";
-import { rules, hasGaleForce, isKarasu, breakArmorActive } from "../shared/sim";
+import { fairyId, tokiId, rules, hasGaleForce, isKarasu, breakArmorActive } from "../shared/sim";
 import type { Fighter, Blade } from "../shared/api";
 const { sin, cos, round: r, min, max, abs } = Math;
 const dyes = [
@@ -108,6 +108,12 @@ faces.push([
   " #hfffeffffef#  ", " #sfssfffffss#  ", "  #fff####wff#  ",
   "  #sfff#bb#f#   ", "   #sffffff#    ", "    ##sss##     ", "      ###       ",
 ]);
+dyes[fairyId] = ["#344472","#566ac1","#64fada","#fff6ad","#622867","#cd539a","#ffb5ce"];
+faces[fairyId] = [
+  "  m   m   m   ", "  #mgglggm#   ", " #ggllllggg#  ", "#gglllggghgg# ",
+  "#gglgghhffhg# ", "#hggghfffffh# ", "#hghffeffefh# ", "lhhfffwffwfhhl",
+  " lhfssffffshl ", " #ghfffbffhg# ", " #hggffffggh# ", "  #hgsssshg#  ",
+];
 const costumeDyes = [
   null,
   ["#432b58", "#78509a", "#c594cf", "#fff0d6"],
@@ -161,9 +167,14 @@ export function portrait(c: C, id: number, costume: number) {
 export function schoolEmblem(c: C, school: string, color: string) {
   c.save();
   c.imageSmoothingEnabled = false;
-  // Three authored 16×16 marks: a single blade, a flying swallow, and a
-  // stepped angular stone. Every mark has a unique monochrome silhouette.
-  if (school === "blade") {
+  if (school === "special") {
+    for (let i = 0; i < 7; i++) {
+      const w = i < 4 ? 1 : i === 4 ? 2 : i === 5 ? 3 : 6;
+      for (const sign of [-1,1]) box(c, color, 8-w, 8+sign*(6-i), 2*w, 1);
+    }
+    box(c, light, 7, 7, 2, 3);
+    box(c, gold, 12, 3, 2, 2);
+  } else if (school === "blade") {
     line(c, color, 4, 12, 12, 4, 2);
     line(c, light, 6, 12, 14, 4, 1);
     line(c, gold, 3, 10, 7, 14, 2);
@@ -199,6 +210,7 @@ function ring(
 }
 function blade(c: C, f: Fighter, p: string[]) {
   const { hand: h, tip: t, active } = f.blade;
+  const bladeLength = Math.hypot(t.x-h.x,t.y-h.y) || 1;
   const dx = (t.x - h.x) / bladeLength,
     dy = (t.y - h.y) / bladeLength;
   const sx = abs(dy) > 0.6 ? 1 : 0,
@@ -279,7 +291,46 @@ function galeWind(c: C, frame: number, black: boolean) {
 }
 function victoryEffects(c: C, id: number, t: number, p: string[]) {
   const bloom = min(1, t / 18);
-  if (id === 1) {
+  if (id === fairyId) {
+    // Fireflies spiral upward around the wings, trailing smaller lights.
+    for (let k = 0; k < 9; k++) {
+      const age = (t + k * 7) % 63;
+      const a = k * 2.4 + t * .085;
+      const radius = (20 + 10 * sin(age * .05)) * bloom;
+      const x = radius * cos(a), y = 12 - age + 5 * sin(a);
+      const color = k % 2 ? "#96ffed" : "#ffef89";
+      disc(c, color + "40", x, y, 3);
+      box(c, color, x - 1, y - 1, 3, 3);
+      box(c, light, x, y);
+      box(c, color, radius * cos(a - .18), y + 3);
+      if (sin(t * .25 + k) > .6) {
+        line(c, light, x - 3, y, x + 3, y);
+        line(c, light, x, y - 3, x, y + 3);
+      }
+    }
+  } else if (id === tokiId) {
+    // The blade is the clock's minute hand. The hour marks burst at noon.
+    const burst = max(0, t - 38);
+    const {x, y} = finishPose(id, min(t, 38), false);
+    if (!burst) {
+      disc(c, "#49223c99", x, y, 24 * bloom);
+      ring(c, gold, x, y, r(24 * bloom));
+      line(c, p[2], x, y, x + 11 * bloom, y - 6 * bloom, 2);
+    }
+    for (let k = 0; k < 12; k++) {
+      const a = k * Math.PI / 6;
+      const radius = 21 * bloom + min(16, burst * .85);
+      const dx = x + radius * cos(a);
+      const dy = y + radius * sin(a) - burst + .032 * burst ** 2;
+      if (burst) {
+        if (dy < 0) line(c, k % 2 ? gold : p[2], dx, dy,
+          dx + 3 * sin(a + burst * .3), dy + 3 * cos(a + burst * .3), 2);
+      } else {
+        const length = k % 3 ? 2 : 5;
+        line(c, light, dx, dy, dx - length * cos(a), dy - length * sin(a), 2);
+      }
+    }
+  } else if (id === 1) {
     const radius = r(23 * bloom);
     disc(c, "#81f5ce29", 2, -18, radius);
     ring(c, "#a9f5ce", 2, -18, radius);
@@ -387,8 +438,9 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
   const step = walk ? r((run ? 6 : 4) * sin(t * (run ? 0.44 : 0.29))) : 0;
   const fast = f.fast || s === "drop";
   const double = s === "rise" && !f.jumps;
+  const height = r(finish?.height ?? 0);
   const x = r(f.x),
-    y = r(f.y - (s === "ko" ? Math.min(t, 52) * 0.32 : 0));
+    y = r(f.y - height - (s === "ko" ? Math.min(t, 52) * 0.32 : 0));
   const hx = face * (f.blade.hand.x - x),
     hy = f.blade.hand.y - y;
   const gale = (id === 7 || id === 9) && s === "dash" && f.move === "gale";
@@ -399,6 +451,19 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
   if (id === 9 && s === "masterVanish") c.globalAlpha = Math.max(0, f.left / 30);
   c.translate(x, y);
   c.scale(face, 1);
+  if (id === fairyId) {
+    const span = perfect ? 19 + r(6 * sin(t * .48)) : 15 + r(4 * sin(time * .018));
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < span; j++) {
+        const w = r(5 * sin(Math.PI * j / span));
+        const x = side * j - 3;
+        box(c, "#80fff0bb", x, -17-j-w, 1, 2*w+1);
+        box(c, "#faffcf", x, -17-j-w, 1, 1);
+        box(c, "#c8a9ffcc", x, -17+r(j*.5), 1, w+1);
+      }
+      box(c, light, side * span - 3, -18-span, 2, 2);
+    }
+  }
   if (f.flick && f.flick <= 9 && f.flick >= 3) {
     // The tiny star hangs in the air a beat after the swipe.
     if (f.flick >= 6) {
@@ -418,7 +483,7 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
     }
   }
   if (perfect) victoryEffects(c, id, t, p);
-  if (!air) disc(c, "#29172980", 0, 0, 15, 2);
+  if (!air) disc(c, "#29172980", 0, height, 15 - height * .25, 2);
   if (s === "dash" || fast || (hit && abs(f.vx) > 3)) {
     for (let k = 0; k < 5; k++) {
       const n = k * 6 + t * 3;
@@ -517,10 +582,10 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
   }
   // Sandals, folded hakama and hem.
   for (const d of [-1, 1]) {
-    const footX =
+    const footX = height ? d * (id === fairyId ? 4 : 7) :
       d * (4 + id + (run ? 2 : 0) + step + (duck ? 2 : 0) + (swing ? 2 : 0)) +
       (air ? -1 : 0);
-    const footY = air
+    const footY = height ? (d > 0 ? -4 : -1) : air
       ? fast
         ? -1
         : d > 0 === double

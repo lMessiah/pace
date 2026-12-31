@@ -119,7 +119,11 @@ const karasu = {
 };
 export const tokiId = 10;
 const toki = { ...roster[5], id: tokiId, name: "Toki", title: "The Brat", airShield: true };
+export const fairyId = 12;
+const fairy = { ...roster[4], id: fairyId, name: "Fairy", title: "The Firefly",
+  airDrift: 1.45, airAcceleration: 2, turnaround: 1.5 };
 export function fighterStats(id: number) {
+  if (id === fairyId) return fairy;
   return id === tokiId ? toki : id === karasuId ? karasu : roster[id] ?? roster[0];
 }
 export const isKarasu = (id: number) => id === karasuId;
@@ -203,12 +207,15 @@ export function normalizeRules(raw:unknown):MatchRules {
   return {
     ...base,
     ...(r.cheats && { cheats: {
+      ...(r.cheats.special === true && { special: true }),
       permanent: r.cheats.permanent === true,
       gravity: Number.isFinite(r.cheats.gravity) && r.cheats.gravity > 0
         ? Math.max(.05, Math.min(3, r.cheats.gravity)) : 0,
       jumps: r.cheats.jumps === true,
       vampire: r.cheats.vampire === true,
       glass: r.cheats.glass === true,
+      ...(Number.isFinite(r.cheats.stretch) && r.cheats.stretch! > 0 &&
+        { stretch: Math.max(.1, Math.min(4, r.cheats.stretch!)) }),
       turbo: r.cheats.turbo === true,
       combo: Number.isFinite(r.cheats.combo) && r.cheats.combo > 0 ? Math.max(.05, Math.min(10, r.cheats.combo)) : 0,
     }}), hp:[Math.max(1,Math.min(999,Number(hp[0])||base.hp[0])),Math.max(1,Math.min(999,Number(hp[1])||base.hp[1]))],
@@ -354,7 +361,11 @@ export function create(
       };
   const width = stageWidth(stage);
   const p = [fighter(a, width * 0.33, 1), fighter(b, width * 0.67, -1)];
-  p.forEach((f, i) => { f.hp = ruleset.hp[i]; if (!ruleset.aerialJumps) f.jumps = 0; });
+  p.forEach((f, i) => { if (ruleset.cheats?.stretch) {
+    f.swordScale = ruleset.cheats.stretch;
+    f.blade = f.previous = pose(f);
+  }
+  f.hp = ruleset.hp[i]; if (!ruleset.aerialJumps) f.jumps = 0; });
   if (stage === boatStage) {
     p[0].x = 148; p[0].y = 207; p[0].platform = 1;
     p[1].x = 332; p[1].y = 207; p[1].platform = 3;
@@ -581,10 +592,12 @@ function masterTeleport(g: Game) {
     }
     return;
   }
-  const owner = g.p.findIndex((f) => f.id === 9);
+  const manual = g.ruleset.preset === "challenge-master" || g.ruleset.cheats?.special;
+  const owner = g.p.findIndex(f => isKarasu(f.id) &&
+    (!manual || (f.edge & (K.shield | K.attack))));
   if (owner < 0) return;
   const boss = g.p[owner];
-  if (g.ruleset.preset === "challenge-master") {
+  if (manual) {
     if (boss.broken || boss.guard || boss.move === "gale" || boss.move === "pursuit") return;
     const shieldFirst = (boss.edge & K.attack) && (boss.aim & K.shield) &&
       (playable(boss) || boss.state === "shield");
@@ -724,6 +737,31 @@ function actions(g: Game, i: number) {
   const f = g.p[i],
     dir = horizontal(f.prev);
   if (f.state === "masterVanish") return;
+  if (f.id === fairyId) {
+    if (f.platform >= 0) {
+      delete f.floatFrames;
+      f.floatWindow = 0;
+    } else if (playable(f) || f.state === "attack") {
+      if (f.edge & K.down) {
+        if (f.floatFrames) f.floatFrames = 0;
+        f.floatWindow = 10;
+      } else if (f.floatWindow) {
+        if ((f.edge & K.up) && f.floatFrames === undefined) {
+          // A shared Up/Jump press belongs to the float gesture.
+          if (f.edge & K.jump) f.jump = 0;
+          f.floatFrames = 90;
+          f.floatWindow = 0;
+        } else f.floatWindow--;
+      }
+      if (f.floatFrames) {
+        if (f.jump || f.dash) f.floatFrames = 0;
+        else { f.fast = false; f.vy = 0; }
+      }
+    } else {
+      f.floatWindow = 0;
+      if (f.floatFrames) f.floatFrames = 0;
+    }
+  }
   // Keep Karasu's quick takeoff, but allow a release through frame six.
   if (isKarasu(f.id) && f.state === "rise" && f.doubleJumpAge < 0 &&
       f.t <= R.squat - jumpSquat(f.id) && !(f.prev & K.jump) && !f.short) {
@@ -889,6 +927,11 @@ function actions(g: Game, i: number) {
     (f.spent || f.t >= moves[f.move].startup + moves[f.move].active)
   )
     strike(f, f.move === "jab" ? "second" : "third");
+  if (f.id === fairyId && f.state === "attack" &&
+      f.connected && f.platform < 0 && target.state === "hit" && target.combo < 6 &&
+      (f.attack || f.jump)) {
+    state(f, "fall");
+  }
   if (f.state === "attack" && f.move === "up" && f.connected && f.jump && f.platform >= 0) {
     state(f, "squat", squat);
     f.jump = 0;
@@ -1186,6 +1229,7 @@ function physics(g: Game, i: number, old: Game["platforms"]) {
       }
     }
     if (index >= 0) land(g, i, index);
+    else if (f.floatFrames) { f.floatFrames--; f.vy = 0; }
     else if (galeSuspended) f.vy = 0;
     else {
       f.vy = f.fast ? R.fast : round(Math.min(R.fall, f.vy + R.gravity * (g.ruleset.cheats?.gravity || 1)));
@@ -1346,7 +1390,7 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
     const aerial = gale ? f.platform < 0 : ["nair", "fair", "bair", "uair", "dair", "crescent"].includes(move);
     const cancel = hasFudo(o.id) && o.platform >= 0 && o.state === "crouch" &&
       (isKarasu(o.id) || aerial);
-    const hpDamage = round((f.id === karasuId ? Math.round(damage * 0.5) : f.id === tokiId ? damage * 0.9 : damage) * (cancel ? 0.5 : 1));
+    const hpDamage = round((f.id === karasuId ? Math.round(damage * 0.5) : f.id === tokiId ? damage * 0.9 : f.id === fairyId && o.state === "hit" ? damage * 1.25 : damage) * (cancel ? 0.5 : 1));
     if (g.ruleset.cheats?.turbo && !gale && !hits[1 - i]) {
       f.left = Math.ceil(f.left / 2);
       if (f.crescent) f.invuln = f.left + 1;
@@ -1466,7 +1510,7 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
       if (move === "crescent" && f.crescent) {
         if (!f.crescent.rung) {
           emit(g, i, "masterComboFinish", o.x, o.y, o.combo);
-          if (g.ruleset.preset === "challenge-master") {
+          if (g.ruleset.preset === "challenge-master" || g.ruleset.cheats?.special) {
             f.crescent.taps = 0;
             f.sealUntil = g.tick + 38;
           }

@@ -57,8 +57,8 @@ export function finishPose(id: number, t: number, landing: boolean) {
     const k = Math.min(1, Math.max(0, (t - start) / length));
     return k * k * (3 - 2 * k);
   };
-  const pose = (lean: number, dip: number, x: number, y: number, angle: number) =>
-    ({ lean, dip, x, y, angle });
+  const pose = (lean: number, dip: number, x: number, y: number, angle: number, height = 0) =>
+    ({ lean, dip, x, y, angle, height });
   if (landing) {
     const brace = 1 - ease(12, 8);
     const sink = brace * (7 + 3 * Math.sin(Math.min(t, 8) * Math.PI / 8));
@@ -90,6 +90,17 @@ export function finishPose(id: number, t: number, landing: boolean) {
       const stamp = ease(12, 5);
       return pose(3 * stamp, -3 * lift + 10 * stamp - 3 * settle, 10, -18 - 8 * lift + 14 * stamp, -33 - 46 * lift + 66 * stamp);
     }
+    case 10: { // Toki winds the clock to noon, then hops into a mocking bow.
+      const sweep = ease(6, 32), bow = ease(53, 10) - .65 * ease(71, 16);
+      const hop = Math.max(0, 1 - ((t - 48) / 10) ** 2);
+      return pose(-3 * lift + 10 * bow, 5 * bow, 8 + 4 * lift,
+        -18 - 3 * lift + 6 * bow, -33 - 57 * ease(0, 6) + 360 * sweep + 75 * bow, 12 * hop);
+    }
+    case 12: { // Fairy takes flight, drawing a spiral before pointing to a firefly.
+      const rise = ease(5, 28), flourish = ease(8, 36);
+      return pose(-3 * rise, 2 * (lift - rise), 8 + 5 * rise,
+        -18 - 6 * rise, -33 - 376 * flourish + 6 * breath * settle, rise * (17 + 3 * breath));
+    }
     default: // Karasu opens his mantle and raises the blade.
       return pose(0, -2 * lift, 8, -18 - 12 * lift, -33 - 57 * lift);
   }
@@ -115,23 +126,24 @@ export function hurt(f:Fighter):Circle[]{
 }
 // The renderer and simulation consume these same world-space endpoints.
 export function pose(f: Fighter): Blade {
+  const reachScale = f.swordScale || 1;
   if (f.flick) {
     // A lazy dip, a sharp wrist snap and an exaggerated little overshoot.
     const lift = [0, .15, .55, .81, .85, .86, .94, 1, .80, .32, -.05, 0][f.flick];
     const hand = { x: f.x + f.face * (10 - 4 * lift), y: f.y - 12 - 15 * lift };
     const a = (12 - 112 * lift) * Math.PI / 180;
     return {hand, active: false, tip: {
-      x: round(hand.x + f.face * Math.cos(a) * bladeLength),
-      y: round(hand.y + Math.sin(a) * bladeLength),
+      x: round(hand.x + f.face * Math.cos(a) * bladeLength * reachScale),
+      y: round(hand.y + Math.sin(a) * bladeLength * reachScale),
     }};
   }
   if (f.state === "perfect" || f.state === "victoryLand") {
-    const { x, y, angle } = finishPose(f.id, f.t, f.state === "victoryLand");
+    const { x, y, angle, height } = finishPose(f.id, f.t, f.state === "victoryLand");
     const a = angle * Math.PI / 180;
-    const hand = { x: round(f.x + x * f.face), y: round(f.y + y) };
+    const hand = { x: round(f.x + x * f.face), y: round(f.y + y - height) };
     return { hand, active: false, tip: {
-      x: round(hand.x + f.face * Math.cos(a) * bladeLength),
-      y: round(hand.y + Math.sin(a) * bladeLength),
+      x: round(hand.x + f.face * Math.cos(a) * bladeLength * reachScale),
+      y: round(hand.y + Math.sin(a) * bladeLength * reachScale),
     }};
   }
   const m = moves[f.move];
@@ -201,9 +213,9 @@ export function pose(f: Fighter): Blade {
   }
   // Extend the visible cut through the active arc, easing in and out.
   const extra = f.move === "low" ? 13 : f.move === "forward" ? 7 : 0;
-  const length = bladeLength + (extra && f.state === "attack"
+  const length = reachScale * (bladeLength + (extra && f.state === "attack"
     ? extra * Math.max(0, Math.min(1, f.t / m.startup, (m.startup + m.active + m.recovery - f.t) / m.recovery))
-    : 0);
+    : 0));
   const rad = (angle * Math.PI) / 180,
     dx = Math.cos(rad) * f.face,
     dy = Math.sin(rad);

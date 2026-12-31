@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import argon2 from "argon2";
 import type { Express, Request } from "express";
-import { roster } from "../shared/sim";
+import { roster, fairyId } from "../shared/sim";
 
 const file = process.env.DB_PATH || "data/pace.db";
 mkdirSync(dirname(file), { recursive: true });
@@ -145,7 +145,7 @@ export function accounts(app: Express) {
       name &&
       Number.isInteger(id) &&
       id >= 0 &&
-      id < roster.length &&
+      (id < roster.length || id === fairyId) &&
       typeof won === "boolean" &&
       stats &&
       typeof stats === "object" &&

@@ -21,6 +21,7 @@ export class LocalD1 {
     this.db.exec(readFileSync("drizzle/0002_school_rulesets.sql", "utf8"));
     this.db.exec(readFileSync("drizzle/0003_master_seat.sql", "utf8"));
     this.db.exec(readFileSync("drizzle/0004_match_relay.sql", "utf8"));
+    this.db.exec(readFileSync("drizzle/0005_fairy_seat.sql", "utf8"));
   }
   prepare(sql: string) { return new LocalStatement(this.db, sql); }
   async batch(statements: LocalStatement[]) {

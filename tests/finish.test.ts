@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { create, step, rules } from "../shared/sim";
+import { create, step, rules, roster, karasuId, tokiId, fairyId } from "../shared/sim";
 import { K } from "../shared/api";
 
 function finish(id: number, hp = 100, seat = 0) {
@@ -49,9 +49,10 @@ test("landing interrupts an aerial, braces for 20 frames and resumes the appropr
   }
 });
 
-test("all ten perfect wins have distinct animation and deterministic playback", () => {
+test("all fighters’ perfect wins have distinct animation and deterministic playback", () => {
   const signatures = new Set<string>();
-  for (let id = 0; id < 10; id++) {
+  const ids = [...roster.map(f => f.id), karasuId, tokiId, fairyId];
+  for (const id of ids) {
     const g = finish(id);
     step(g, 0, 0);
     const replay = structuredClone(g);
@@ -67,7 +68,7 @@ test("all ten perfect wins have distinct animation and deterministic playback", 
     assert.deepEqual(g, replay);
     if (id === 7) assert.ok(f.x > start + 200 && f.x <= 450);
   }
-  assert.equal(signatures.size, 10);
+  assert.equal(signatures.size, ids.length);
 });
 
 test("a full-health timer lead against a surviving opponent is not a perfect KO", () => {

@@ -1,5 +1,5 @@
 import "./style.css";
-import { create, step, roster, schools, schoolPassives, fighterConfig, fighterStats, bladeMultiplier, presetRules, rulesetNames, rules, tokiId, karasuId } from "../shared/sim";
+import { normalizeRules, create, step, roster, schools, schoolPassives, fighterConfig, fighterStats, bladeMultiplier, presetRules, rulesetNames, rules, fairyId, tokiId, karasuId } from "../shared/sim";
 import { cheatAccount } from "../shared/api";
 import { musicSettings, musicVolume } from "./music";
 import type { MatchRules, RulesetId } from "../shared/api";
@@ -16,8 +16,8 @@ import {
 import { Net, account, type Profile } from "./net";
 import { ShieldPunisherDummy, trainingContact } from "./training-dummy";
 import { dojoChallenges, dojoTrialsCleared, newDojoRun, observeDojo, type DojoChallenge, type DojoCategory, type DojoRun } from "./dojo";
-import { createDojoOpponent } from "./dojo-opponent";
-import { clockStage, zenCourtyardStage, zenGardenStage } from "../shared/stage";
+import { fairyOpponent, createDojoOpponent } from "./dojo-opponent";
+import { fairyStage, clockStage, zenCourtyardStage, zenGardenStage } from "../shared/stage";
 const $ = (id: string) => document.getElementById(id)!;
 const ctx = ($("arena") as HTMLCanvasElement).getContext("2d")!,
   ui = $("ui"),
@@ -148,6 +148,7 @@ try {
     pref.tutorialDone = s.tutorialDone.filter((id: unknown) => typeof id === "string");
   if (s.dojoMedals && typeof s.dojoMedals === "object" && !Array.isArray(s.dojoMedals)) {
     pref.dojoMedals = s.dojoMedals;
+    delete pref.dojoMedals.climber;
     delete pref.dojoMedals.unbroken;
     delete pref.dojoMedals.breadth;
     delete pref.dojoMedals.reversal;
@@ -161,6 +162,8 @@ function save() {
   }
 }
 const coreLessons = tutorialLessons.filter(l => ["move-turn","short-hop","full-double","dash-run","fastfall","drop-platform","drop-aerial","two-hit","block-punish","dash-shield-exit","down-tilt-shield"].includes(l.id));
+const fairyUnlocked = () => !!pref.dojoMedals.fairy?.medal;
+const fairyOption = (id: number, available = fairyUnlocked()) => available ? `<option value="${fairyId}" ${id===fairyId?"selected":""}>Fairy · The Firefly</option>` : "";
 const karasuUnlocked = () => coreLessons.every((lesson) => pref.tutorialDone.includes(lesson.id));
 const key = (i: number) =>
   (pref.keys[i] ?? defaults[i] ?? "")
@@ -255,7 +258,7 @@ function home() {
   bar.innerHTML = "";
   history.replaceState(null, "", "/");
   ui.innerHTML =
-    '<span class="homeVersion">version 1.7.0</span><nav>' +
+    '<span class="homeVersion">version 1.7.1</span><nav>' +
     ["Play Online", "Play CPU", "Training", "Tutorial", "Dojo"]
       .map((s, i) =>
         btn(["online", "cpu", "training", "tutorial", "dojo"][i], icon(i % icons.length) + s, i ? "" : "primary"),
@@ -294,6 +297,7 @@ function tutorialHub(category: TutorialCategory = tutorialView) {
     <footer class="courseFooter">${technical?btn("dojo","Dojo"):btn("home", "Main menu")}</footer>`;
 }
 function dojoHub(category: DojoCategory = dojoCategory) {
+  if (selected >= roster.length && !(selected === fairyId && fairyUnlocked())) selected = 0;
   close();
   game = null; ended = paused = false; mode = "dojo"; dojoChallenge = null; dojoRun = null; dojoOpponent = () => 0; dojoCategory = category;
   stage.className = "select dojoHub"; bar.innerHTML = ""; $("tenguCoach")?.remove();
@@ -303,7 +307,7 @@ function dojoHub(category: DojoCategory = dojoCategory) {
   ui.innerHTML = `<header class="courseHeader"><h1>Dojo</h1></header><nav class="courseTabs">${btn("techniques","Techniques")}${categories.map((c) => btn("dojoCategory-" + c, c, category === c ? "active" : "")).join("")}</nav><section class="courseIntro"><div><h2>${category}</h2>${totalGold ? `<p>Gold medals · ${totalGold}</p>` : ""}</div>${list.some(c=>c.kind==="duel"&&c.id!=="grandmaster")?`<label>CPU difficulty<select id="level">${options(levels, pref.level)}</select></label>`:""}</section><div class="lessonCards dojoCards">${list.map((c) => {const save=pref.dojoMedals[c.id], medal=save?.medal?( ["","BRONZE","SILVER","GOLD"][save.medal]):"";return `<article class="lessonCard"><div class="lessonCardTop"><small>${c.id==="grandmaster"?"FINAL TRIAL":c.kind === "fixed" ? "FIXED CHALLENGE" : "CPU DUEL"}</small><b class="${save?.medal===3?"goldMedal":""}">${medal}${save?.mastery?" · MASTER":""}</b></div><h3>${c.name}</h3><p>${c.objective}</p><small>${c.fighter !== undefined ? "Required fighter: " + roster[c.fighter].name + (save ? " · " : "") : ""}${save?.best ? "Best time: " + save.best + "f · " : ""}${save ? "Damage taken: " + (save.damage ?? 0) : ""}</small><div class="lessonCardActions">${btn("dojoStart-"+c.id, save?"Retry":"Begin", "primary")}</div></article>`}).join("")}</div><footer class="courseFooter">${btn("home", "Main menu")}</footer>`;
   const fighterLabel=document.createElement("label"); fighterLabel.textContent="Fighter";
   const fighterSelect=document.createElement("select"); fighterSelect.id="dojoFighter";
-  fighterSelect.innerHTML=options(roster.map((f)=>f.name),selected);
+  fighterSelect.innerHTML=options(roster.map((f)=>f.name),selected)+fairyOption(selected);
   fighterLabel.append(fighterSelect); ui.querySelector(".courseIntro")?.append(fighterLabel);
 }
 function startDojo(id: string, confirmed = false) {
@@ -319,11 +323,12 @@ function startDojo(id: string, confirmed = false) {
   else dojoOpponent=createDojoOpponent(c,pref.level,++seed);
   if(c.fighter!==undefined) selected=c.fighter;
   if(c.id==="distance"&&selected!==0&&selected!==2)selected=0;
-  const opponent = c.metric==="clock" ? tokiId : c.metric==="streakWin" || c.metric==="mountain" || enemy>=roster.length ? 0 : enemy;
-  const stageId=c.metric==="clock"?clockStage:master?zenCourtyardStage:["high","movement"].includes(c.metric)?0:zenGardenStage;
+  const opponent = c.id==="fairy" ? fairyId : c.metric==="clock" ? tokiId : c.metric==="streakWin" || c.metric==="mountain" || enemy>=roster.length ? 0 : enemy;
+  const stageId=c.id==="fairy"?fairyStage:c.metric==="clock"?clockStage:master?zenCourtyardStage:["high","movement"].includes(c.metric)?0:zenGardenStage;
   stage.className="play dojoPlay"; ui.innerHTML=""; damage=combo=adv=0;
   game=create(selected, master?karasuId:c.kind==="duel"?opponent:0, master?false:c.kind==="fixed", stageId, master?3:c.kind==="duel"?1:pref.bestOf, [pref.costume,0]);
   game.zenNight=master;
+  if (c.id === "fairy") game.p[1].hp = game.ruleset.hp[1] = 125;
   game.phase=master?"intro":"fight"; game.wait=master?rules.intro:0;
   if(c.kind==="duel"&&!master) { game.timer=c.maxFrames??game.timer; }
   if(c.metric==="survivor") game.p[0].hp=1;
@@ -452,6 +457,40 @@ const schoolOrder = [
   { id: "wind", fighters: [5, 7, 4] },
   { id: "mountain", fighters: [6, 8, 1] },
 ] as const;
+const specialFighters = [
+  { id: fairyId, trial: "fairy" },
+  { id: karasuId, trial: "grandmaster" },
+];
+function specialPicks(rules: MatchRules) {
+  return specialFighters.filter(({id, trial}) =>
+    rules.cheats?.special || (id === karasuId
+      ? rules.preset === "challenge-master"
+      : !!pref.dojoMedals[trial]?.medal)
+  ).map(f => f.id);
+}
+function checkPick(rules: MatchRules) {
+  if (selected >= roster.length && !specialPicks(rules).includes(selected)) selected = 0;
+}
+const specialAccent = "#e9abff";
+function fighterGrid(specials: number[], showSpecial: boolean, other: number, connected: boolean) {
+  const columns = schoolOrder.map(({id, fighters}) => ({
+    id: String(id), name: schools[id].name.replace("School of the ", ""),
+    accent: String(schools[id].accent), fighters: Array.from<number>(fighters),
+  }));
+  if (showSpecial) columns.push({id:"special", name:"Special", accent:specialAccent, fighters:specials});
+  const unlocked = showSpecial ? "" : specials.map(i => {
+    const name = i === karasuId ? "Karasu Tengu" : fighterStats(i).name;
+    return btn("pick" + i, name + (connected && other === i ? " · RIVAL" : ""), selected === i ? "active" : "");
+  }).join("");
+  return `<div class="schoolSelect ${showSpecial ? "hasSpecial" : ""}">${columns.map(({id,name,accent,fighters}) =>
+    `<section class="schoolSelectColumn" style="--school:${accent}">
+      <header><canvas width="22" height="22" data-school="${id}"></canvas>${name}</header>
+      ${fighters.map(i => {
+        const r = fighterStats(i);
+        return btn("pick" + i, `<span class="selectPortrait"><canvas width="32" height="32" data-portrait="${i}"></canvas><canvas width="12" height="12" data-school="${id}"></canvas></span><em>${i===karasuId?"Karasu Tengu":r.name}</em><small>${i===karasuId?"Grandmaster":r.title}</small><b>${i===selected?"YOU ":""}${other===i && connected?"RIVAL":""}</b>`, selected===i?"active":"");
+      }).join("")}
+    </section>`).join("")}</div>${unlocked}`;
+}
 function exactEffect(kind: string, amount: number, strength: boolean) {
   const sign = strength ? "+" : "−", pct = Math.round(amount * 100);
   const text: Record<string, (n: number) => string> = {
@@ -472,6 +511,7 @@ function karasuControls() {
   return `<p><b>Fudō</b> · Crouch to halve aerial damage and counter.</p><p><b>Gale Force</b> · Press Shield as you dash.</p><p><b>Teleport</b> · On the ground or in midair, hold Shield (<kbd>${key(6)}</kbd>) and tap Attack (<kbd>${key(5)}</kbd>) to teleport to a random spot.</p><p><b>Rising combo</b> · When the black seal appears, tap Attack (<kbd>${key(5)}</kbd>) 1–3 times for one rising hit per tap. The third hit spikes your rival straight down and teleports you away.</p>`;
 }
 function selectedFighterSummary(id: number, activeRules=matchRules) {
+  if (id === fairyId) return `<section class="fighterDetail"><h2>FAIRY <small>The Firefly</small></h2><p>Airborne ↓ ↑ to float · ↓ to drop · +25% combo damage</p></section>`;
   if (id === karasuId) return `<details class="masterSummary">
     <summary>Karasu Tengu <span>Abilities & controls</span></summary>
     <p>Karasu has all three school passives and every fighter’s strengths, with no individual weaknesses.</p>
@@ -493,7 +533,7 @@ function schoolsGuide() {
     }).join("")}</section>`;
   }).join("");
   const master=fighterStats(karasuId);
-  popup("Schools & Fighters", `<p class="schoolBaseline">All nine share HP, sword, base frame data, hurtboxes, and baseline movement. Each also carries one school passive, one strength, and one weakness.</p><div class="schoolGrid">${columns}</div><div class="bladeDiagram"><b>Blade contact</b><span>HILT · 0–35%</span><i></i><span>35–75% · MIDDLE</span><i></i><span>75–100% · TIP</span></div><details class="schoolFrame"><summary>Exact passives and frame data</summary><p>${schoolPassives.blade.name}: +10% damage to the first unshielded hit of each combo; no extra launch or hitstun.</p><p>${schoolPassives.wind.detail}</p><p>${schoolPassives.mountain.detail}</p><p>Kaze · Gale Force: startup ${rules.galeForce.startup}; active and armored ${rules.galeForce.activeFirst}–${rules.galeForce.activeLast}; ${rules.galeForce.damage} damage; ${rules.galeForce.hitstun} hitstun; ${rules.galeForce.whiffRecovery}f whiff recovery. On hit it refreshes his aerial dash. Fragile Guard is −20% maximum shield and +30% shieldstun received. On shield, defender and attacker shieldstun modifiers multiply.</p><hr><p><b>Karasu Tengu · Dojo Grandmaster.</b> Uniform ×${bladeMultiplier(karasuId,1).toFixed(2)} blade strength, First Blood, Tailwind, Immovable, ${master.jumps+1} total jumps, Gale Force, ${Math.round(master.airDrift*100)}% air drift, ${Math.round(master.di*100)}% DI input weight, ${master.shieldMax} shield and ${Math.round((1-master.shieldstunReceived)*100)}% less shieldstun received. He inflicts 20% more shieldstun and takes 25% more hitstun.</p>${karasuControls()}</details><div class="row">${btn("practiceSelected", "Train with " + (selected === karasuId ? "Karasu" : roster[selected].name), "primary")}</div>`, "Settings");
+  popup("Schools & Fighters", `<p class="schoolBaseline">All nine share HP, sword, base frame data, hurtboxes, and baseline movement. Each also carries one school passive, one strength, and one weakness.</p><div class="schoolGrid">${columns}</div><div class="bladeDiagram"><b>Blade contact</b><span>HILT · 0–35%</span><i></i><span>35–75% · MIDDLE</span><i></i><span>75–100% · TIP</span></div><details class="schoolFrame"><summary>Exact passives and frame data</summary><p>${schoolPassives.blade.name}: +10% damage to the first unshielded hit of each combo; no extra launch or hitstun.</p><p>${schoolPassives.wind.detail}</p><p>${schoolPassives.mountain.detail}</p><p>Kaze · Gale Force: startup ${rules.galeForce.startup}; active and armored ${rules.galeForce.activeFirst}–${rules.galeForce.activeLast}; ${rules.galeForce.damage} damage; ${rules.galeForce.hitstun} hitstun; ${rules.galeForce.whiffRecovery}f whiff recovery. On hit it refreshes his aerial dash. Fragile Guard is −20% maximum shield and +30% shieldstun received. On shield, defender and attacker shieldstun modifiers multiply.</p><hr><p><b>Karasu Tengu · Dojo Grandmaster.</b> Uniform ×${bladeMultiplier(karasuId,1).toFixed(2)} blade strength, First Blood, Tailwind, Immovable, ${master.jumps+1} total jumps, Gale Force, ${Math.round(master.airDrift*100)}% air drift, ${Math.round(master.di*100)}% DI input weight, ${master.shieldMax} shield and ${Math.round((1-master.shieldstunReceived)*100)}% less shieldstun received. He inflicts 20% more shieldstun and takes 25% more hitstun.</p>${karasuControls()}</details><div class="row">${btn("practiceSelected", "Train with " + (fighterStats(selected).name), "primary")}</div>`, "Settings");
   modal.querySelectorAll<HTMLCanvasElement>("canvas[data-school]").forEach((el) => {
     const id = el.dataset.school as keyof typeof schools;
     schoolEmblem(el.getContext("2d")!, id, schools[id].accent);
@@ -544,34 +584,43 @@ function lobby() {
   if (enemy === tokiId && !tokiAvailable) enemy = 0;
   if (!net) matchRules = {...matchRules, bestOf: pref.bestOf};
   const n = net,
-    other = n ? n.ids[1 - n.i] : enemy,
     show = n ? n.stage : arena;
   if(n?.ruleset)matchRules=n.ruleset;
   const ruleIds=Object.keys(rulesetNames) as RulesetId[];
   const activeRules=n?.ruleset??matchRules;
-  const allowed = (n || mode === "cpu") && (location.hostname === "pace-terrace-duel.homelessalex.chatgpt.site" ||
+  const allowed = mode === "training" || (location.hostname === "pace-terrace-duel.homelessalex.chatgpt.site" ||
     (n ? n.names.some(cheatAccount) : cheatAccount(profile?.username)));
-  if (!allowed) delete matchRules.cheats;
+  if (!allowed && matchRules.cheats) {
+    matchRules.cheats = matchRules.cheats.special ? normalizeRules({cheats:{special:true}}).cheats : undefined;
+  }
+  checkPick(activeRules);
+  const specials = specialPicks(activeRules);
+  const karasuRival = karasuUnlocked() || mode === "training" || specials.includes(karasuId);
+  if (!n && ((enemy === fairyId && !specials.includes(enemy)) || (enemy === karasuId && !karasuRival))) enemy = 0;
+  const other = n ? n.ids[1 - n.i] : enemy;
   const cheats = activeRules.cheats;
   const locked = !!n && (n.i !== 0 || n.ready[0]);
   const count = Object.values(cheats ?? {}).filter(Boolean).length;
-  const slider = (id:string, label:string, value:number, max:number) =>
+  const slider = (id:string, label:string, value:number, max:number, min=.05) =>
     `<label class="cheatSlider">${label}<output>${value}×</output>
-      <input id="${id}" type="range" min="0.05" max="${max}" step="0.05" value="${value}" ${locked?"disabled":""}></label>`;
-  const cheatPanel = allowed ? `<details class="cheats" ${document.querySelector(".cheats[open]")?"open":""}>
+      <input id="${id}" type="range" min="${min}" max="${max}" step="0.05" value="${value}" ${locked?"disabled":""}></label>`;
+  const cheatPanel = `<details class="cheats" ${document.querySelector(".cheats[open]")?"open":""}>
     <summary>Cheats${count ? " · "+count : ""}</summary>
     <div class="cheatGrid">
-      ${toggle("cheatCombo","Combo ∞",!!cheats?.combo,locked)}
+      ${toggle("cheatSpecial","Special Characters",!!cheats?.special,locked)}
+      ${allowed ? `${toggle("cheatCombo","Combo ∞",!!cheats?.combo,locked)}
       ${toggle("cheatMoon","Gravity",!!cheats?.gravity,locked)}
       ${cheats?.combo ? slider("cheatScale","Hitstun + DI",cheats.combo,10) : ""}
       ${cheats?.gravity ? slider("cheatGravity","Gravity",cheats.gravity,3) : ""}
+      ${toggle("cheatStretch","Sword stretch",!!cheats?.stretch,locked)}
+      ${cheats?.stretch ? slider("cheatLength","Sword length",cheats.stretch,4,.1) : ""}
       ${toggle("cheatPermanent","Forever Platform",!!cheats?.permanent,locked)}
       ${toggle("cheatJumps","Infinite Jumps",!!cheats?.jumps,locked)}
       ${toggle("cheatVampire","Vampire<small>Heal 50% of damage dealt</small>",!!cheats?.vampire,locked)}
       ${toggle("cheatGlass","Glass Guard<small>One block breaks shield</small>",!!cheats?.glass,locked)}
-      ${toggle("cheatTurbo","Turbo<small>Half recovery on hit</small>",!!cheats?.turbo,locked)}
+      ${toggle("cheatTurbo","Turbo<small>Half recovery on hit</small>",!!cheats?.turbo,locked)}` : ""}
     </div>
-    ${n?.i?"<small>Host controls match rules</small>":""}</details>` : "";
+    ${n?.i?"<small>Host controls match rules</small>":""}</details>`;
   const summary = rulesSummary(activeRules);
   const rulesPanel=`<section class="matchRules"><label>Ruleset<select id="ruleset" ${n?.i?"disabled":""}>${ruleIds.map((id,i)=>`<option value="${id}" ${activeRules.preset===id?"selected":""}>${rulesetNames[id]}</option>`).join("")}</select></label>${summary ? `<small>${summary}</small>` : ""}${activeRules.preset==="custom"?customRulesPanel(activeRules,n?.i===1):""}</section>`;
   ui.innerHTML = `${cheatPanel}<h1>Choose your fighter</h1>
@@ -579,11 +628,11 @@ function lobby() {
    n
      ? `<div class="row"><strong>Room ${n.code}</strong><label>Match <select id="bestOf" ${n.i ? "disabled" : ""}>${options(["Best of 1", "Best of 3", "Best of 5"], n.bestOf===1?0:n.bestOf===5?2:1)}</select></label>${btn("copy", "Copy invite link")}</div><p>${n.status || n.names.map((name, i) => (name ? name + (i === n.i ? " (you)" : "") + " · " + (!n.connected[i] ? "Offline" : n.ready[i] ? "Ready" : "Choosing") : "Waiting for rival…")).join(" &nbsp; / &nbsp; ")}</p>`
      : `<div class="row"><label>${mode === "cpu" ? "Rival" : "Dummy"} <select id="enemy">${options(
-         [...roster.map((r) => r.name), ...(karasuUnlocked() || mode === "training" || activeRules.preset==="challenge-master" ? ["Karasu Tengu · Master"] : [])],
+         [...roster.map((r) => r.name), ...(karasuRival ? ["Karasu Tengu · Master"] : [])],
          enemy,
-       )}${tokiAvailable ? `<option value="10" ${enemy===tokiId?"selected":""}>Toki · The Brat</option>` : ""}</select></label>${mode === "cpu" ? `<label>Match <select id="bestOf">${options(["Best of 1", "Best of 3", "Best of 5"], pref.bestOf===1?0:pref.bestOf===5?2:1)}</select></label><select aria-label="CPU difficulty" id="level">${options(levels, pref.level)}</select>` : ""}</div>`
+       )}${tokiAvailable ? `<option value="10" ${enemy===tokiId?"selected":""}>Toki · The Brat</option>` : ""}${fairyOption(enemy,specials.includes(fairyId))}</select></label>${mode === "cpu" ? `<label>Match <select id="bestOf">${options(["Best of 1", "Best of 3", "Best of 5"], pref.bestOf===1?0:pref.bestOf===5?2:1)}</select></label><select aria-label="CPU difficulty" id="level">${options(levels, pref.level)}</select>` : ""}</div>`
  }
- ${rulesPanel}<div class="costumePick">B · Fighter &nbsp; V · Costume ${pref.costume + 1}/4 &nbsp; Enter · ${n ? "Ready" : "Start"}</div><div class="schoolSelect">${schoolOrder.map(({ id, fighters }) => `<section class="schoolSelectColumn" style="--school:${schools[id].accent}"><header><canvas width="22" height="22" data-school="${id}"></canvas>${schools[id].name.replace("School of the ", "")}</header>${fighters.map((i) => {const r=roster[i];return btn("pick" + i, `<span class="selectPortrait"><canvas width="32" height="32" data-portrait="${i}"></canvas><canvas width="12" height="12" data-school="${r.school}"></canvas></span><em>${r.name}</em><small>${r.title}</small><b>${i === selected ? "YOU " : ""}${other === i && (!n || n.connected[1 - n.i]) ? "RIVAL" : ""}</b>`, selected === i ? "active" : "")}).join("")}</section>`).join("")}</div>${activeRules.preset==="challenge-master"?btn("pick9", "Karasu Tengu", selected===karasuId?"active":""):""}${selectedFighterSummary(selected,activeRules)}
+ ${rulesPanel}<div class="costumePick">B · Fighter &nbsp; V · Costume ${pref.costume + 1}/4 &nbsp; Enter · ${n ? "Ready" : "Start"}</div>${fighterGrid(specials, !!cheats?.special, other, !n || n.connected[1 - n.i])}${selectedFighterSummary(selected,activeRules)}
  <div class="maps">${stages.map((s, i) => btn("stage" + i, `<canvas width="240" height="135"></canvas>${s}`, !activeRules.randomStage && i === show ? "active" : "")).join("")}${btn("stageRandom", '<span class="randomMap">?</span>Random each round', activeRules.randomStage ? "active" : "")}</div>
  <div class="row">${btn("home", "Back")}${btn("start", n ? (n.ready[n.i] ? "Locked in" : "Ready") : mode === "cpu" ? "Start match" : "Start training", "primary")}</div>`;
   if (n?.ready[n.i]) {
@@ -592,7 +641,7 @@ function lobby() {
   ui.querySelectorAll<HTMLCanvasElement>("canvas[data-portrait]").forEach((el) => {
     portrait(el.getContext("2d")!, Number(el.dataset.portrait), pref.costume);
   });
-  ui.querySelectorAll<HTMLCanvasElement>("canvas[data-school]").forEach((el) => { const id = el.dataset.school as keyof typeof schools; schoolEmblem(el.getContext("2d")!, id, schools[id].accent); });
+  ui.querySelectorAll<HTMLCanvasElement>("canvas[data-school]").forEach((el) => { const id = el.dataset.school!; schoolEmblem(el.getContext("2d")!, id, id==="special" ? specialAccent : schools[id as keyof typeof schools].accent); });
   ui.querySelectorAll<HTMLCanvasElement>(".maps canvas").forEach((el, i) => {
     if (!stagePreviews[i]) {
       const preview = el.cloneNode() as HTMLCanvasElement;
@@ -611,6 +660,7 @@ function effects(g: Game, tick = g.tick) {
 }
 function room(code = "") {
   mode = "online";
+  if (selected >= roster.length && !(selected === fairyId && fairyUnlocked())) selected = 0;
   net = new Net(
     code,
     () => {
@@ -655,7 +705,7 @@ function play() {
   // Vary advanced CPU openings even on the first match after a reload.
   const cpuSeed = enemy !== karasuId && pref.level >= 2
     ? Math.floor(Math.random() * 0x100000000) : ++seed;
-  ai = enemy === tokiId ? clockOpponent(cpuSeed) : enemy === karasuId ? grandmaster(cpuSeed) : bot(pref.level, cpuSeed);
+  ai = enemy === fairyId ? fairyOpponent(cpuSeed) : enemy === tokiId ? clockOpponent(cpuSeed) : enemy === karasuId ? grandmaster(cpuSeed) : bot(pref.level, cpuSeed);
   if (!net && matchRules.randomStage) matchRules = {...matchRules, seed: newStageSeed()};
   game = net?.game || create(selected, enemy, mode === "training", arena, matchRules.bestOf, [pref.costume, (pref.costume + 1) % 4], undefined, matchRules);
   if (!game.training && game.p[1-(net?.i ?? 0)].id === karasuId)
@@ -723,7 +773,7 @@ async function accountView(tab = "online") {
       .map(([k, v]) => `<article>${v}<b>${s[k] || 0}</b></article>`)
       .join(
         "",
-      )}</div><hr style="width:100%;border:1px solid #333"><div class="grid">${roster.map((r, i) => `<article>${r.name} ×${s["games" + i] || 0}<b>${rate(s["wins" + i], s["games" + i])}</b></article>`).join("")}</div>${btn("logout", "Log out")}`,
+      )}</div><hr style="width:100%;border:1px solid #333"><div class="grid">${[...roster,...(fairyUnlocked()?[fighterStats(fairyId)]:[])].map((r) => `<article>${r.name} ×${s["games" + r.id] || 0}<b>${rate(s["wins" + r.id], s["games" + r.id])}</b></article>`).join("")}</div>${btn("logout", "Log out")}`,
   );
 }
 async function auth(action: string) {
@@ -784,6 +834,7 @@ async function action(a: string) {
   switch (a) {
     case "standardRules":
       matchRules=presetRules("standard",(matchRules.seed+1)>>>0||1);pref.bestOf=3;save();
+      checkPick(matchRules);
       if(net)net.select(selected,false,net.stage,3,pref.costume,matchRules);
       return lobby();
     case "online":
@@ -970,6 +1021,9 @@ document.onchange = (e) => {
     const cheats = {...(matchRules.cheats ?? {
       permanent:false, combo:0, gravity:0, jumps:false, vampire:false, glass:false, turbo:false
     })};
+    if(k==="cheatSpecial") cheats.special=el.checked;
+    if(k==="cheatStretch") cheats.stretch=el.checked?2:0;
+    if(k==="cheatLength") cheats.stretch=+el.value;
     if(k==="cheatPermanent") cheats.permanent=el.checked;
     if(k==="cheatMoon") cheats.gravity=el.checked ? .5 : 0;
     if(k==="cheatGravity") cheats.gravity=+el.value;
@@ -980,10 +1034,12 @@ document.onchange = (e) => {
     if(k==="cheatGlass") cheats.glass=el.checked;
     if(k==="cheatTurbo") cheats.turbo=el.checked;
     matchRules={...matchRules,cheats:Object.values(cheats).some(Boolean)?cheats:undefined};
+    checkPick(matchRules);
     net?.select(selected,false,net.stage,matchRules.bestOf,pref.costume,matchRules);
     lobby();
   } else if(k==="ruleset"){
     matchRules={...presetRules(el.value as RulesetId,(matchRules.seed+1)>>>0||1),cheats:matchRules.cheats};matchRules.bestOf=pref.bestOf;
+    checkPick(matchRules);
     net?.select(selected,false,net.stage,matchRules.bestOf,pref.costume,matchRules);lobby();
   } else if(k.startsWith("rule")) {
     const r={...matchRules,preset:"custom" as const,hp:[...matchRules.hp] as [number,number]};
@@ -1043,8 +1099,9 @@ window.onkeydown = (e) => {
       !net?.ready[net.i] && ["KeyB", "Enter"].includes(e.code)) {
     e.preventDefault();
     if (e.repeat) return;
-    const count = roster.length + Number(matchRules.preset === "challenge-master");
-    const next = (selected + (e.shiftKey ? count - 1 : 1)) % count;
+    const ids = roster.map(f=>f.id);
+    ids.push(...specialPicks(matchRules));
+    const next = ids[(ids.indexOf(selected) + (e.shiftKey ? ids.length - 1 : 1)) % ids.length];
     void action(e.code === "Enter" ? "start" : "pick" + next).catch(error);
     return;
   }
@@ -1118,7 +1175,7 @@ window.onkeydown = (e) => {
   down.add(e.code);
   press |= mask(e.code);
   // Preserve the chord if Shield is released before the next simulation tick.
-  if (game.ruleset.preset === "challenge-master" && game.p[net?.i ?? 0].id === karasuId && (mask(e.code) & K.attack)) {
+  if ((game.ruleset.preset === "challenge-master" || game.ruleset.cheats?.special) && game.p[net?.i ?? 0].id === karasuId && (mask(e.code) & K.attack)) {
     for (const held of down) press |= mask(held) & K.shield;
   }
 };
@@ -1253,7 +1310,7 @@ function draw(t: number) {
       t,
       net?.names || [
         profile?.username || "You",
-        g.training ? (g.p[1].id===karasuId?"Karasu · Master":"Dummy") : g.p[1].id===tokiId?"Toki":g.p[1].id===karasuId?"Karasu":"CPU",
+        g.training ? (g.p[1].id===fairyId?"Fairy":g.p[1].id===karasuId?"Karasu · Master":"Dummy") : g.p[1].id>=tokiId?fighterStats(g.p[1].id).name:g.p[1].id===karasuId?"Karasu":"CPU",
       ],
       pref.motion,
       g.training && train.boxes,
@@ -1325,7 +1382,7 @@ function draw(t: number) {
       const won = g.winner === (net?.i || 0);
       if (profile && !net && !g.ruleset.cheats && g.ruleset.preset==="standard")
         account("cpu", { id: selected, won, stats: g.p[0].stats }).catch(error);
-      bar.innerHTML = matchReport(g, net?.names || [profile?.username || "You", g.p[1].id===tokiId?"Toki":g.p[1].id===karasuId?"Karasu · Grandmaster":"CPU"]);
+      bar.innerHTML = matchReport(g, net?.names || [profile?.username || "You", g.p[1].id>=tokiId?fighterStats(g.p[1].id).name:g.p[1].id===karasuId?"Karasu · Grandmaster":"CPU"]);
       close();
     }
   }

@@ -15,6 +15,7 @@ export const stages = [
   "Bamboo Switchback",
   "Tidebound Junk",
 ];
+export const fairyStage = 19;
 export const clockStage = 18;
 export const boatStage = 14;
 const deck = [[34,190,78],[103,207,83],[178,216,94],[266,207,83],[338,190,78]];
@@ -82,10 +83,13 @@ const layouts = [
   [[62,155,356]],
   [],
 ];
-export function platforms(stage: number, clock: number) {
+export function platforms(stage: number, clock: number): { x: number; y: number; w: number }[] {
   if (stage === clockStage) return platforms(12, clock);
   if (stage === zenGardenStage)
     return [[0, 231, 480]].map(([x, y, w]) => ({ x, y, w }));
+  if (stage === fairyStage)
+    return platforms(zenCourtyardStage, clock).map((p, i) =>
+      i === 0 ? p : { ...p, x: i === 1 ? 0 : stageWidth(stage) - p.w });
   if (stage === zenCourtyardStage)
     return [[0, 231, 480], ...layouts[0]].map(([x, y, w]) => ({ x, y, w }));
   if (stage === boatStage) {

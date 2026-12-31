@@ -188,3 +188,21 @@ test("only the testing host shares cheat rules with guests", async () => {
     assert.deepEqual(guest.ruleset.cheats,url===testing?cheats:undefined);
   }
 });
+
+test("Special Characters is public while other cheats stay restricted", async () => {
+  const DB = new LocalD1();
+  const host = (await post(DB,"/api/room/create",{})).body;
+  const guest = (await post(DB,"/api/room/join",{code:host.code,key:""})).body;
+  const pick = {code:host.code,key:host.key,id:12,stage:0,bestOf:3,costume:0,ready:false,
+    ruleset:{cheats:{special:true, turbo:true, stretch:4}}};
+  const lobby = (await post(DB,"/api/room/select",pick)).body;
+  assert.equal(lobby.ruleset.cheats.special,true);
+  assert.equal(lobby.ruleset.cheats.turbo,false);
+  assert.equal(lobby.ruleset.cheats.stretch,undefined);
+  const ready = (await post(DB,"/api/room/select",{...pick,key:guest.key,id:9,ready:true})).body;
+  assert.deepEqual(ready.ids,[12,9]);
+  assert.deepEqual(ready.ready,[false,true]);
+  const reset = (await post(DB,"/api/room/select",{...pick,id:1,ruleset:{}})).body;
+  assert.deepEqual(reset.ids,[1,0]);
+  assert.deepEqual(reset.ready,[false,false]);
+});

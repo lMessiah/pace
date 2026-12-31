@@ -21,11 +21,22 @@ function resume() {
   if (player.src && player.paused && failures < tracks.length)
     void player.play().catch(() => {}); // Retry on a user gesture after autoplay denial.
 }
-function cue(next = 0) {
+let queue: number[] = [];
+function cue(advance = false) {
+  if (!advance || !queue.length) {
+    queue = tracks.map((_, i) => i);
+    for (let i = queue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [queue[i], queue[j]] = [queue[j], queue[i]];
+    }
+    const last = queue.length - 1;
+    if (advance && last > 0 && queue[last] === index)
+      [queue[0], queue[last]] = [queue[last], queue[0]];
+  }
   player.pause();
   if (player.src) URL.revokeObjectURL(player.src);
   player.removeAttribute("src");
-  index = next % (tracks.length || 1);
+  index = queue.pop() ?? 0;
   if (tracks.length) {
     player.src = URL.createObjectURL(tracks[index]);
     resume();
@@ -35,10 +46,10 @@ function cue(next = 0) {
 player.onplaying = () => {
   failures = 0;
 };
-player.onended = () => cue(index + 1);
+player.onended = () => cue(true);
 player.onerror = () => {
   if (!player.src) return;
-  if (++failures < tracks.length) cue(index + 1);
+  if (++failures < tracks.length) cue(true);
   else {
     warning = "These songs could not be played. Try MP3 or WAV.";
     status();
@@ -92,7 +103,7 @@ function replace(files: File[]) {
 
 export function musicSettings(modal: HTMLElement) {
   const panel = document.createElement("fieldset");
-  panel.innerHTML = `<legend>Music · local playlist</legend>
+  panel.innerHTML = `<legend>Music · shuffled local playlist</legend>
     <label>Music volume<input type="range" min="0" max="100" value="${level}"></label>
     <small id="trackName" style="overflow-wrap:anywhere"></small>
     <input type="file" multiple accept="audio/*" hidden>
@@ -110,7 +121,7 @@ export function musicSettings(modal: HTMLElement) {
     if (files.files?.length) replace([...tracks, ...Array.from(files.files)]);
     files.value = "";
   };
-  next.onclick = () => cue(index + 1);
+  next.onclick = () => cue(true);
   clear.onclick = () => replace([]);
   status();
 }

@@ -32,6 +32,10 @@ export type Fighter = Point & {
   flick?: number;
   platform: number;
   jumps: number;
+  swordScale?: number;
+  floatWindow?: number;
+  // Undefined until used, zero once exhausted for this airtime.
+  floatFrames?: number;
   doubleJumpAge: number;
   fast: boolean;
   move: string;
@@ -109,6 +113,8 @@ export type MatchRules = {
     vampire: boolean;
     glass: boolean;
     turbo: boolean;
+    stretch?: number;
+    special?: boolean;
   };
   preset: RulesetId;
   hp: [number, number];

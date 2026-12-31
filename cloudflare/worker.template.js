@@ -34,11 +34,13 @@ function rulesFor(raw) {
   return {
     ...out,
     ...(raw.cheats && {cheats:{
+      ...(raw.cheats.special === true && {special:true}),
       permanent:raw.cheats.permanent===true, gravity: Number.isFinite(raw.cheats.gravity) && raw.cheats.gravity > 0
         ? Math.max(.05, Math.min(3, raw.cheats.gravity)) : 0,
       jumps: raw.cheats.jumps === true,
       vampire: raw.cheats.vampire === true,
       glass: raw.cheats.glass === true,
+      ...(Number.isFinite(raw.cheats.stretch) && raw.cheats.stretch > 0 && {stretch: Math.max(.1,Math.min(4,raw.cheats.stretch))}),
       turbo: raw.cheats.turbo === true,
       combo:Number.isFinite(raw.cheats.combo)&&raw.cheats.combo>0?Math.max(.05,Math.min(10,raw.cheats.combo)):0
     }}),
@@ -222,20 +224,25 @@ async function roomAPI(request, env, action) {
     return lobby ? json(lobby) : fail("Room expired", 404);
   }
   if (action === "select") {
-    if (!Number.isInteger(m.id) || m.id < 0 || m.id > 9 || !Number.isInteger(m.stage) || m.stage < 0 || m.stage > 14 || ![1,3,5].includes(m.bestOf) || !Number.isInteger(m.costume) || m.costume < 0 || m.costume > 3)
+    if (!Number.isInteger(m.id) || m.id < 0 || (m.id > 9 && m.id !== 12) || !Number.isInteger(m.stage) || m.stage < 0 || m.stage > 14 || ![1,3,5].includes(m.bestOf) || !Number.isInteger(m.costume) || m.costume < 0 || m.costume > 3)
       return fail("Invalid selection");
     const room = await env.DB.prepare("SELECT stage, best_of, rules_json, started FROM pace_rooms WHERE code=?").bind(m.code).first();
     if (!room || room.started) return fail("The match is already in progress", 409);
     const roomRules=rulesFor(safeJson(room.rules_json));
     const requestedRules=m.ruleset?rulesFor(m.ruleset):{...roomRules,bestOf:m.bestOf};
-    if(new URL(request.url).hostname !== "pace-terrace-duel.homelessalex.chatgpt.site") delete requestedRules.cheats;
+    if(new URL(request.url).hostname !== "pace-terrace-duel.homelessalex.chatgpt.site") {
+      requestedRules.cheats = requestedRules.cheats?.special ? rulesFor({cheats:{special:true}}).cheats : undefined;
+    }
     if(requestedRules.bestOf!==m.bestOf)return fail("Ruleset and match format disagree");
-    if(m.id===9&&requestedRules.preset!=="challenge-master")return fail("Karasu is available only in Challenge the Master");
+    const active = seat.seat === 0 ? requestedRules : roomRules;
+    const masterAllowed = active.preset === "challenge-master" || active.cheats?.special;
+    if(m.id===9 && !masterAllowed)return fail("Enable Special Characters or Challenge the Master to select Karasu");
     const requestedJson=JSON.stringify(requestedRules);
     const roomJson=JSON.stringify(roomRules);
     if(seat.seat===0 && requestedJson!==roomJson){
       await env.DB.batch([
         env.DB.prepare("UPDATE pace_rooms SET rules_json=?, touched=? WHERE code=?").bind(requestedJson,now,m.code),
+        ...(!masterAllowed ? [env.DB.prepare("UPDATE pace_seats SET fighter=0, ready=0 WHERE code=? AND fighter=9").bind(m.code)] : []),
       ]);
     }
     if (seat.seat === 0 && room.stage !== m.stage) {
@@ -253,7 +260,7 @@ async function roomAPI(request, env, action) {
     await env.DB.prepare("UPDATE pace_seats SET fighter=?, costume=?, ready=?, last_seen=? WHERE code=? AND seat=? AND ready=0")
       .bind(m.id, m.costume, m.ready === true && selectionMatchesRoom ? 1 : 0, now, m.code, seat.seat)
       .run();
-    if(requestedRules.preset==="challenge-master"){
+    if(active.preset==="challenge-master"){
       const picks=await env.DB.prepare("SELECT fighter, ready FROM pace_seats WHERE code=? ORDER BY seat").bind(m.code).all();
       if(picks.results?.length===2&&picks.results.every((p)=>p.ready)&&Number(picks.results[0].fighter===9)+Number(picks.results[1].fighter===9)!==1){
         await env.DB.prepare("UPDATE pace_seats SET ready=0 WHERE code=?").bind(m.code).run();

@@ -6,7 +6,7 @@ export type DojoCategory = "Precision" | "Movement" | "Offense" | "Defense" | "T
 export type DojoChallenge = {
   id: string; name: string; category: DojoCategory; kind: "fixed" | "duel";
   objective: string; tip: string; target: number; fighter?: number;
-  metric: "tip" | "hilt" | "middle" | "movement" | "jumps" | "dash" | "footwork" | "high" | "airWin" | "combo5" | "break" | "punish" | "winTime" | "block" | "tech" | "di" | "return" | "cleanWin" | "survivor" | "streakWin" | "noShield" | "clock" | "mountain" | "duel" | "grandmaster";
+  metric: "tip" | "hilt" | "middle" | "movement" | "jumps" | "dash" | "footwork" | "high" | "airWin" | "combo5" | "break" | "punish" | "winTime" | "block" | "tech" | "di" | "return" | "cleanWin" | "win" | "survivor" | "streakWin" | "noShield" | "clock" | "mountain" | "duel" | "grandmaster";
   maxFrames?: number;
 };
 export const dojoChallenges: DojoChallenge[] = [
@@ -33,6 +33,7 @@ export const dojoChallenges: DojoChallenge[] = [
   {id:"broken",name:"Broken Guard",category:"Trials",kind:"duel",objective:"Defeat the CPU without shielding.",tip:"Use footwork and DI instead of guard. Avoid getting cornered.",target:1,metric:"noShield"},
   {id:"clock",name:"The Clock",category:"Trials",kind:"duel",objective:"Beat Toki before he runs out the clock or win on health. Unlock him in VS CPU.",tip:"Cut off his next perch. He has three jumps, but his hits deal 10% less damage.",target:1,metric:"clock"},
   {id:"mountain",name:"The Mountain",category:"Trials",kind:"duel",objective:"Defeat three CPU opponents with one shared health bar.",tip:"Avoid trades. Carrying damage forward makes every recovery matter.",target:3,metric:"mountain"},
+  {id:"fairy",name:"The Fairy",category:"Trials",kind:"duel",objective:"Beat Fairy (125 HP) to unlock her as a playable fighter.",tip:"Watch her wings. She can hover for 90 frames. Catch her descent after the float.",target:1,metric:"win"},
   {id:"grandmaster",name:"The Grandmaster",category:"Trials",kind:"duel",objective:"Defeat Karasu Tengu in a best-of-three. Win the entire match without taking damage for a flawless mastery mark.",tip:"The blade, the wind, and the mountain. Show me what you know.",target:1,metric:"grandmaster"},
 ];
 export type DojoRun = { count:number; best:number; prevHits:number; prevBlocks:number; prevTechs:number; prevBreaks:number; prevDamage:number; tipStreak:number; hiltStreak:number; midStreak:number; start:number; elapsed:number; done:boolean; failed:boolean; hits:number; strong:number; airHits:number; jumpEvents:number; routeStage:number; usedShield:boolean; landedSafe:boolean; lastDashDir:number; lastHitTick:number; diWaiting:number; prevDash:number; prevJumps:number; prevHigh:number; prevDrops:number; prevFast:number; prevAir:boolean; didJump:boolean; didFast:boolean; didDrop:boolean; };
@@ -69,7 +70,7 @@ export function observeDojo(g:Game, c:DojoChallenge, r:DojoRun, input:number, op
     case"airWin":if(g.phase==="over"&&g.winner===0&&r.hits>0&&r.airHits===r.hits)r.count=c.target;break;
     case"winTime":if(g.phase==="over"&&g.winner===0&&g.tick-r.start<=(c.maxFrames??1e9))r.count=c.target;break;
     case"cleanWin":if(g.phase==="over"&&g.winner===0&&p.stats.received===0)r.count=c.target;break;
-    case"survivor":case"clock":if(g.phase==="over"&&g.winner===0)r.count=c.target;break;
+    case"win":case"survivor":case"clock":if(g.phase==="over"&&g.winner===0)r.count=c.target;break;
     case"noShield":if(g.phase==="over"&&g.winner===0&&!r.usedShield)r.count=c.target;break;
     case"streakWin":case"mountain":if(g.phase==="over"&&g.winner===0){r.count++;if(r.count>=c.target)r.done=true;}break;
   }

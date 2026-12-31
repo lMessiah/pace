@@ -144,7 +144,7 @@ function hud(c: C, g: Game, names: string[]) {
   const msg = g.phase === "end" || g.phase === "over"
         ? g.winner === -1
           ? "DRAW - REPLAY"
-          : names[g.winner]?.slice(0, 16) + " WINS"
+          : names[g.winner]?.toLowerCase() === "you" ? "YOU WIN" : names[g.winner]?.slice(0, 16) + " WINS"
         : "";
   if (msg) {
     box(c, ink, 234 - 4 * msg.length, 75, 12 + 8 * msg.length, 22);

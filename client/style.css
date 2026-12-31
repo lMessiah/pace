@@ -381,6 +381,16 @@ input[type="checkbox"] {
 .mobile {
   display: none;
 }
+.schoolSelect.hasSpecial {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 1060px;
+}
+@media (max-width: 900px) {
+  .schoolSelect.hasSpecial { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .schoolSelect.hasSpecial { grid-template-columns: 1fr; }
+}
 @media (max-width: 720px) {
   .schoolSelect, .schoolGrid { grid-template-columns: 1fr; }
   .schoolSelectColumn { display: grid; grid-template-columns: 1fr; }
@@ -846,8 +856,8 @@ input[type="range"] {
   padding: 8px 12px; color: #ffe2a0; text-align: left;
 }
 .cheats summary { cursor: pointer; text-align: right; }
-.cheats[open] { width: min(390px, 98%); max-height: 75vh; overflow: auto; box-shadow: 0 8px 26px #0009; }
-.cheatGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin-top: 8px; }
+.cheats[open] { position: relative; margin: 0 auto 10px; width: min(860px, 98%); max-height: 75vh; overflow: auto; box-shadow: 0 8px 26px #0009; }
+.cheatGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr)); gap: 5px; margin-top: 8px; }
 .cheatGrid label {
   display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 6px;
   padding: 7px; background: #1a2536; border-radius: 4px; cursor: pointer; font-size: 14px;
@@ -857,4 +867,4 @@ input[type="range"] {
 .cheatGrid input[type=checkbox] { grid-column: 2; grid-row: 1 / span 2; margin: 0; accent-color: #efbe69; }
 .cheatSlider, .cheatGrid input[type=range] { grid-column: 1 / -1; }
 .cheatGrid input[type=range] { width: 100%; margin: 2px 0; accent-color: #efbe69; }
-@media(max-width: 720px) { .select #ui:has(.cheats) { padding-top: 42px; } }
+@media(max-width: 720px) { .select #ui:has(.cheats:not([open])) { padding-top: 42px; } }

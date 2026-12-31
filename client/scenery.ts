@@ -1,7 +1,7 @@
 import { isKarasu } from "../shared/sim";
 import { box, line, disc, ink, gold, light, type C } from "./pixel";
 import { platforms } from "../shared/stage";
-import { clockStage, boatStage, stageWidth, zenCourtyardStage, zenGardenStage } from "../shared/stage";
+import { fairyStage, clockStage, boatStage, stageWidth, zenCourtyardStage, zenGardenStage } from "../shared/stage";
 import type { Game } from "../shared/api";
 const { floor, round: r, min, max, cos, sin, abs } = Math;
 function seed(value: number) {
@@ -319,7 +319,7 @@ function foliage(
   }
 }
 function build(id: number) {
-  if (id === zenGardenStage || id === zenCourtyardStage || id === clockStage) return buildZenGarden();
+  if (id === zenGardenStage || id === fairyStage || id === zenCourtyardStage || id === clockStage) return buildZenGarden();
   const world = stageWidth(id), rand = seed(7264 + id * 8),
     art = {
       sky: canvas(world),
@@ -689,7 +689,7 @@ function buildZenGarden(): StageArt {
 export type Camera = { x: number; y: number; zoom: number };
 export function terrain(c: C, id: number, v: Camera, t: number, night = false) {
   if (id === 12) id = 15; // Stillwater retains its original palette slot.
-  if (id === zenGardenStage || id === zenCourtyardStage || id === clockStage) {
+  if (id === zenGardenStage || id === fairyStage || id === zenCourtyardStage || id === clockStage) {
     const art = (cache[id] ??= build(id));
     box(c, "#8a9eaa", 0, 0, 480, 270);
     c.drawImage(art.sky.canvas, 0, 0); c.drawImage(art.view.canvas, 0, 0);
@@ -761,7 +761,7 @@ export function surface(
       for (let k = 5; k < w - 3; k += 10) box(c, black ? "#33333c" : "#0b8d5b", x + k, y + 2, 3, 3);
     }
   };
-  if (id === zenGardenStage || id === zenCourtyardStage || id === clockStage) {
+  if (id === zenGardenStage || id === fairyStage || id === zenCourtyardStage || id === clockStage) {
     const art = (cache[id] ??= build(id));
     c.drawImage(art.ground.canvas, 0, 0);
     if (night) {
@@ -777,7 +777,7 @@ export function surface(
       const x = 47 + ((time * .025 + j * 29) % 42), y = 202 + j * 7;
       line(c, "#d5e0c4", x, y, x + 13, y, 1);
     }
-    if (id === zenCourtyardStage || id === clockStage) {
+    if (id === fairyStage || id === zenCourtyardStage || id === clockStage) {
       for (const platform of layout.slice(1).filter((p) => p.owner === undefined)) {
         const { x, y, w } = platform;
         box(c, "#28232b", x - 2, y + 1, w + 4, 7);

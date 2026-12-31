@@ -5,7 +5,7 @@ import { randomInt } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { WebSocketServer, WebSocket } from "ws";
 import { accounts, identity, limited, record, token } from "./db";
-import { create, roster, normalizeRules } from "../shared/sim";
+import { fairyId, create, roster, normalizeRules } from "../shared/sim";
 import { standardRules, type MatchRules } from "../shared/api";
 import { Timeline, protocol } from "../shared/transport";
 import { stages } from "../shared/stage";
@@ -290,20 +290,27 @@ wss.on("connection", (ws, req) => {
       (!r.line || r.line.game.phase === "over") &&
       Number.isInteger(m.id) &&
       m.id >= 0 &&
-      (m.id < roster.length || (m.id === 9 && r.ruleset.preset === "challenge-master")) &&
+      (m.id < roster.length || m.id === fairyId || m.id === 9) &&
       Number.isInteger(m.stage) &&
       m.stage >= 0 &&
       m.stage < stages.length &&
       (m.bestOf === 1 || m.bestOf === 3 || m.bestOf === 5) && Number.isInteger(m.costume) && m.costume >= 0 && m.costume < 4
     ) {
       const requestedRules=normalizeRules(m.ruleset);
-      if (!r.seats.some(seat => cheatAccount(seat?.name))) delete requestedRules.cheats;
+      if (!r.seats.some(seat => cheatAccount(seat?.name)))
+        requestedRules.cheats = requestedRules.cheats?.special ? normalizeRules({cheats:{special:true}}).cheats : undefined;
+      const active = i === 0 ? requestedRules : r.ruleset;
+      const masterAllowed = active.preset === "challenge-master" || active.cheats?.special;
+      if (m.id === 9 && !masterAllowed) return;
       if(requestedRules.bestOf!==m.bestOf) { send(ws,{type:"error",error:"Ruleset and match format disagree"}); return; }
       const sameRules=JSON.stringify(requestedRules)===JSON.stringify(r.ruleset);
       if (i === 0) {
         r.stage = m.stage;
         r.bestOf = m.bestOf;
         r.ruleset = requestedRules;
+        if (!masterAllowed) for (const seat of r.seats) {
+          if (seat?.id === 9) { seat.id = 0; seat.ready = false; }
+        }
       }
       if (!s.ready) {
         s.id = m.id;
