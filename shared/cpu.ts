@@ -1,7 +1,7 @@
 import { canDropThrough } from "./stage";
 import { footwork } from "./footwork";
 import { K, type Game } from "./api";
-import { jumpSquat, hasGaleForce, roster, rules, fighterStats } from "./sim";
+import { hibikiId, jumpSquat, hasGaleForce, roster, rules, fighterStats } from "./sim";
 const { jump, attack, shield, up, down, left, right, dash: dashKey } = K;
 // Read spacing on a separate clock so a feint can bait a real crouch.
 // Only the fighter's own hitstop confirms that it is time to counter.
@@ -110,6 +110,8 @@ export function bot(level = 1, seed = 873, delay = [21, 17, 14, 12][level]) {
       away = 3 - toward,
       forward = f.face > 0 ? right : left;
     const edge = (f.x < 68 && away === left) || (f.x > 412 && away === right);
+    if (f.id === hibikiId && f.state === "shield" && !f.guard && d < 56 &&
+        (o.state === "attack" || o.state === "dash") && !(f.prev & attack)) return shield | attack;
     const trait = roster[f.id]?.strength.kind;
     const boulder = trait === "shieldstunReceived";
     const sentinel = trait === "crouchCancel";
@@ -490,7 +492,7 @@ export function grandmaster(seed = 20261228) {
     // delayed observations below.
     if (master.crescent) return 0;
     // Challenge uses the same manual teleport input for either seat.
-    if (g.ruleset.preset === "challenge-master" && g.clock >= g.masterTeleportNext &&
+    if (g.ruleset.cheats?.special && g.clock >= g.masterTeleportNext &&
         !g.stop && !master.broken && !master.guard &&
         ["idle", "walk", "run", "rise", "fall", "crouch"].includes(master.state))
       return master.prev & attack ? 0 : shield | attack;

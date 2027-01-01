@@ -41,7 +41,7 @@ export const kazeGaleForce = {
   charges: 5, startup: 2, activeFirst: 3, activeLast: 12, armorFirst: 3, armorLast: 12,
   damage: 3, angle: 90, knockback: 5.4, hitstun: 27,
   shieldDamage: moves.jab.damage * 1.8, shieldstun: 1.15, hitstop: 4,
-  whiffRecovery: 12, shieldAdvantage: 5, shieldInputWindow: 7, shoulderStart: 5, shoulderEnd: 16,
+  whiffRecovery: 12, shieldAdvantage: 16, shieldInputWindow: 7, shoulderStart: 5, shoulderEnd: 16,
   aerialWhirlwindFrames: 12, plantLag: 14, shieldstunReceived: 1.30,
 } as const;
 
@@ -51,7 +51,7 @@ export const fighterConfig: FighterDefinition[] = [
   { name: "Rei", title: "The Tip", school: "blade", strength: { kind: "bladeTip", amount: 0.2 }, weakness: { kind: "airAcceleration", amount: 0.2 } },
   { name: "Aki", title: "The Sentinel", school: "mountain", strength: { kind: "crouchCancel", amount: 0.5 }, weakness: { kind: "shieldstunInflicted", amount: 0.15 } },
   { name: "Ren", title: "The Hilt", school: "blade", strength: { kind: "bladeHilt", amount: 0.2 }, weakness: { kind: "groundAcceleration", amount: 0.2 } },
-  { name: "Kaede", title: "The Assault", school: "blade", strength: { kind: "shieldstunInflicted", amount: 0.2 }, weakness: { kind: "groundDash", amount: 0.15 } },
+  { name: "Kaede", title: "The Assault", school: "blade", strength: { kind: "shieldstunInflicted", amount: 0.45 }, weakness: { kind: "groundDash", amount: 0.15 } },
   { name: "Nami", title: "The Current", school: "wind", strength: { kind: "airDrift", amount: 0.2 }, weakness: { kind: "shieldstunReceived", amount: 0.2 } },
   { name: "Tsubame", title: "The Swallow", school: "wind", strength: { kind: "extraAirJump", amount: 1 }, weakness: { kind: "groundShieldDrain", amount: 1 } },
   { name: "Daigo", title: "The Anchor", school: "mountain", strength: { kind: "directionalInfluence", amount: .5 }, weakness: { kind: "tiltRecovery", amount: 0.1 } },
@@ -119,10 +119,13 @@ const karasu = {
 };
 export const tokiId = 10;
 const toki = { ...roster[5], id: tokiId, name: "Toki", title: "The Brat", airShield: true };
+export const hibikiId = 13;
+const hibiki = { ...roster[4], id: hibikiId, name: "Hibiki", title: "Keeper of Hours", airDrift: 1, shieldstunReceived: 1 };
 export const fairyId = 12;
 const fairy = { ...roster[4], id: fairyId, name: "Fairy", title: "The Firefly",
   airDrift: 1.45, airAcceleration: 2, turnaround: 1.5 };
 export function fighterStats(id: number) {
+  if (id === hibikiId) return hibiki;
   if (id === fairyId) return fairy;
   return id === tokiId ? toki : id === karasuId ? karasu : roster[id] ?? roster[0];
 }
@@ -184,7 +187,7 @@ export const rules = {
   timer: 5400,
 };
 export const rulesetNames: Record<RulesetId, string> = {
-  standard:"Standard", "one-cut":"One Cut", blitz:"Blitz", endurance:"Endurance", "iron-duel":"Iron Duel", mirror:"Mirror", "king-of-the-hill":"King of the Hill", classic:"Classic", "random-duel":"Random Duel", custom:"Custom", "challenge-master":"Challenge the Master",
+  standard:"Standard", "one-cut":"One Cut", blitz:"Blitz", endurance:"Endurance", "iron-duel":"Iron Duel", mirror:"Mirror", "king-of-the-hill":"King of the Hill", classic:"Classic", "random-duel":"Random Duel", custom:"Custom",
 };
 export function presetRules(preset: RulesetId, seed = 1): MatchRules {
   const c:MatchRules={...standardRules,preset,seed};
@@ -195,12 +198,11 @@ export function presetRules(preset: RulesetId, seed = 1): MatchRules {
   if(preset==="king-of-the-hill")c.timer=0;
   if(preset==="classic"){c.aerialJumps=false;c.airDashing=false;}
   if(preset==="random-duel"){c.randomFighters=true;c.randomStage=true;}
-  if(preset==="challenge-master") c.bestOf=3;
   return c;
 }
 export function normalizeRules(raw:unknown):MatchRules {
   if(!raw||typeof raw!=="object")return {...standardRules};
-  const r=raw as Partial<MatchRules>, allowed=["standard","one-cut","blitz","endurance","iron-duel","mirror","king-of-the-hill","classic","random-duel","custom","challenge-master"] as const;
+  const r=raw as Partial<MatchRules>, allowed=["standard","one-cut","blitz","endurance","iron-duel","mirror","king-of-the-hill","classic","random-duel","custom"] as const;
   const preset=allowed.includes(r.preset as never)?r.preset!:"standard";
   const base=presetRules(preset,Number.isSafeInteger(r.seed)?Math.max(1,Math.min(0x7fffffff,r.seed!)):1);
   const hp=Array.isArray(r.hp)&&r.hp.length===2?r.hp:base.hp;
@@ -305,7 +307,7 @@ function fighter(id: number, x: number, face: number): Fighter {
       dealt: 0,
       received: 0,
       sword: 0,
-      combos: 0,
+      combos: 0, sixes: 0, tens: 0, counters: 0, closeWins: 0,
       sweet: 0,
       blocks: 0,
       breaks: 0,
@@ -407,6 +409,8 @@ function state(f: Fighter, name: string, left = 0) {
   }
   if (f.crescent) delete f.crescent;
   if (f.state === "hit" && name !== "hit") {
+    delete f.slowStacks;
+    delete f.slowPhase;
     delete f.wallLows;
     delete f.loopPressure;
     delete f.consecutiveLows;
@@ -415,6 +419,7 @@ function state(f: Fighter, name: string, left = 0) {
   delete f.groundedCancel;
   delete f.galeLaunch;
   delete f.flick;
+  if (name !== "galeRecovery") delete f.recoil;
   f.state = name;
   f.t = 0;
   // All state timers are simulation-frame counts. Damage and sweet-spot
@@ -592,7 +597,7 @@ function masterTeleport(g: Game) {
     }
     return;
   }
-  const manual = g.ruleset.preset === "challenge-master" || g.ruleset.cheats?.special;
+  const manual = g.ruleset.cheats?.special;
   const owner = g.p.findIndex(f => isKarasu(f.id) &&
     (!manual || (f.edge & (K.shield | K.attack))));
   if (owner < 0) return;
@@ -608,7 +613,7 @@ function masterTeleport(g: Game) {
     if (!shieldFirst && !attackFirst) return;
   } else {
     if (g.clock < g.masterTeleportNext) return;
-    if (boss.move === "pursuit" || ["hit", "ko", "victory", "shield", "attack", "galePlant", "paralyzed"].includes(boss.state)) {
+    if (boss.move === "pursuit" || ["hit", "ko", "victory", "shield", "attack", "galePlant", "galeRecovery", "timeLock", "paralyzed"].includes(boss.state)) {
       g.masterTeleportNext = g.clock + 24;
       return;
     }
@@ -737,11 +742,31 @@ function actions(g: Game, i: number) {
   const f = g.p[i],
     dir = horizontal(f.prev);
   if (f.state === "masterVanish") return;
+  if (f.electric) f.electric--;
+  if (f.id === hibikiId && f.state === "shield" && !f.guard && (f.edge & K.attack)) {
+    state(f, "counter", 34);
+    f.attack = f.bufferShield = f.jump = f.dash = 0;
+  }
   if (f.id === fairyId) {
+    const tap = !!(f.edge & K.jump);
+    const double = tap && f.jumpWindow && (f.prev & K.floatDouble);
+    f.jumpHeld = f.prev & K.jump ? (f.jumpHeld || 0) + 1 : 0;
+    f.jumpWindow = tap ? 16 : Math.max(0, (f.jumpWindow || 0) - 1);
+    // A very fast second tap can land during jump squat.
+    if (double && f.state === "squat") {
+      f.floatQueued = true;
+      f.jump = 0;
+    }
+    if (f.state !== "squat" && f.state !== "rise") delete f.floatQueued;
     if (f.platform >= 0) {
       delete f.floatFrames;
       f.floatWindow = 0;
     } else if (playable(f) || f.state === "attack") {
+      if (f.floatFrames === undefined && (double || f.floatQueued || (f.prev & K.floatHold && f.jumpHeld === 14))) {
+        f.floatFrames = 90;
+        delete f.floatQueued;
+        f.jump = f.jumpWindow = 0;
+      }
       if (f.edge & K.down) {
         if (f.floatFrames) f.floatFrames = 0;
         f.floatWindow = 10;
@@ -883,6 +908,7 @@ function actions(g: Game, i: number) {
     f.jump = 0;
     strike(f, "up");
   }
+  if (f.recoil && f.platform < 0) f.left = Math.max(11, f.left);
   if (f.left <= 0) {
     if (f.state === "squat")
       launch(g, i, !f.short && f.prev & K.jump ? R.full : R.short);
@@ -927,11 +953,6 @@ function actions(g: Game, i: number) {
     (f.spent || f.t >= moves[f.move].startup + moves[f.move].active)
   )
     strike(f, f.move === "jab" ? "second" : "third");
-  if (f.id === fairyId && f.state === "attack" &&
-      f.connected && f.platform < 0 && target.state === "hit" && target.combo < 6 &&
-      (f.attack || f.jump)) {
-    state(f, "fall");
-  }
   if (f.state === "attack" && f.move === "up" && f.connected && f.jump && f.platform >= 0) {
     state(f, "squat", squat);
     f.jump = 0;
@@ -1146,6 +1167,10 @@ function land(g: Game, i: number, j: number) {
     return;
   }
   if (f.state === "galeRecovery") {
+    if (f.recoil) {
+      f.left = Math.max(f.left, 10);
+      f.vx = 0;
+    }
     emit(g, i, "land");
     return;
   }
@@ -1157,6 +1182,14 @@ function land(g: Game, i: number, j: number) {
 function physics(g: Game, i: number, old: Game["platforms"]) {
   const f = g.p[i];
   if (f.state === "masterVanish" || f.state === "paralyzed") return;
+  if (f.state === "timeLock") return;
+  // Half a stack slows launch to 82%. Full stacks give 65%, 50%, then 35%.
+  if (f.slowStacks && f.state === "hit" && f.platform < 0) {
+    const speed = f.slowStacks < 1 ? 82 : 80 - 15 * f.slowStacks;
+    f.slowPhase = (f.slowPhase || 0) + speed;
+    if (f.slowPhase < 100) return;
+    f.slowPhase -= 100;
+  }
   const attacker = g.p[1 - i];
   if (f.crescent || (attacker.crescent && !attacker.spent)) return;
   const edge = bounds(g.stage);
@@ -1287,7 +1320,7 @@ function direction(f: Fighter, influence: number) {
     n = Math.hypot(x, y) || 1;
   f.diX = x / n;
   f.diY = y / n;
-  const weight = fighterStats(f.id).di * (f.galeLaunch ? 0.8 : 1);
+  const weight = f.slowStacks ? .62 : fighterStats(f.id).di * (f.galeLaunch ? 0.8 : 1);
   const vx = (1 - weight) * f.nx + weight * influence * f.diX,
     vy = (1 - weight) * f.ny + weight * influence * f.diY;
   // Equal and opposite launch and DI vectors cancel. Keep the original launch in that case.
@@ -1360,6 +1393,16 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
     const { c, m, mult, side, block, move, gale, armored } = h;
     const f = g.p[i],
       o = g.p[1 - i];
+    if (o.state === "counter" && o.t <= 10) {
+      state(f, "timeLock", 46);
+      f.vx = f.vy = 0;
+      f.spent = true;
+      f.galePlantPending = false;
+      state(o, "release", 4);
+      o.stats.counters++;
+      g.stop = 6;
+      return;
+    }
     const sweet = !gale && mult > 1;
     const opening = !block && o.state !== "hit";
     const firstBlood = opening && fighterStats(f.id).firstBlood;
@@ -1369,6 +1412,7 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
     f.spent = true;
     if (block) {
       o.stats.blocks++;
+      if (f.id === 3) o.electric = 7;
       const shieldDamage = gale ? R.galeForce.shieldDamage * g.ruleset.damage : damage * 1.8 * (move === "low" ? 2 : 1);
       const stunScale = gale ? R.galeForce.shieldstun : 1;
       o.guard = Math.max(1, Math.round((3 + (gale ? moves.jab.damage * g.ruleset.damage : damage) * 0.58) * stunScale * fighterStats(f.id).shieldstunInflicted * fighterStats(o.id).shieldstunReceived));
@@ -1380,6 +1424,11 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
       if (gale) {
         f.galeHit = true;
         state(f, "galeRecovery", o.guard + S.release + R.galeForce.shieldAdvantage);
+        f.recoil = true;
+        f.platform = -1;
+        f.vy = -2.0;
+        f.fast = false;
+        f.attack = f.jump = f.dash = f.bufferShield = 0;
         emit(g, i, "galeBlock", c.x, c.y);
       } else f.left += R.shield.attackerHitstun;
       emit(g, 1 - i, "block", c.x, c.y);
@@ -1466,6 +1515,8 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
         g.report.neutral[i]++;
         g.report.roundNeutral[i]++;
       }
+      if (o.combo === 6) f.stats.sixes++;
+      if (o.combo === 10) f.stats.tens++;
       if (o.combo === 3) {
         f.stats.combos++;
       }
@@ -1481,6 +1532,11 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
         o.left = move === "low" ? 30 : 33;
       }
       o.left = Math.ceil((o.left + (ladder ? 9 : 0)) * (isKarasu(o.id) ? 1.25 : 1) * boost);
+      if (f.id === hibikiId) {
+        const tilt = ["forward", "low", "up"].includes(move);
+        o.slowStacks = Math.min(3, (o.slowStacks || 0) + (tilt ? 1 : 0.5));
+        if (tilt) o.left = Math.ceil(o.left * 1.5);
+      }
     }
     if (gale) {
       f.galeHit = true;
@@ -1510,7 +1566,7 @@ function resolve(g: Game, old: ReturnType<typeof hurt>[], before: {x:number;y:nu
       if (move === "crescent" && f.crescent) {
         if (!f.crescent.rung) {
           emit(g, i, "masterComboFinish", o.x, o.y, o.combo);
-          if (g.ruleset.preset === "challenge-master" || g.ruleset.cheats?.special) {
+          if (g.ruleset.cheats?.special) {
             f.crescent.taps = 0;
             f.sealUntil = g.tick + 38;
           }
@@ -1578,6 +1634,7 @@ function settleWinner(g: Game, f: Fighter) {
 }
 
 function finishRound(g: Game) {
+  if (g.winner >= 0 && g.p[g.winner].hp <= 5) g.p[g.winner].stats.closeWins++;
   g.phase = "end";
   g.wait = R.end;
   g.stop = 0;

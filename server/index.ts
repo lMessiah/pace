@@ -5,7 +5,7 @@ import { randomInt } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { WebSocketServer, WebSocket } from "ws";
 import { accounts, identity, limited, record, token } from "./db";
-import { fairyId, create, roster, normalizeRules } from "../shared/sim";
+import { hibikiId, fairyId, create, roster, normalizeRules } from "../shared/sim";
 import { standardRules, type MatchRules } from "../shared/api";
 import { Timeline, protocol } from "../shared/transport";
 import { stages } from "../shared/stage";
@@ -290,7 +290,7 @@ wss.on("connection", (ws, req) => {
       (!r.line || r.line.game.phase === "over") &&
       Number.isInteger(m.id) &&
       m.id >= 0 &&
-      (m.id < roster.length || m.id === fairyId || m.id === 9) &&
+      (m.id < roster.length || m.id === hibikiId || m.id === fairyId || m.id === 9) &&
       Number.isInteger(m.stage) &&
       m.stage >= 0 &&
       m.stage < stages.length &&
@@ -300,16 +300,16 @@ wss.on("connection", (ws, req) => {
       if (!r.seats.some(seat => cheatAccount(seat?.name)))
         requestedRules.cheats = requestedRules.cheats?.special ? normalizeRules({cheats:{special:true}}).cheats : undefined;
       const active = i === 0 ? requestedRules : r.ruleset;
-      const masterAllowed = active.preset === "challenge-master" || active.cheats?.special;
-      if (m.id === 9 && !masterAllowed) return;
+      const specialAllowed = active.cheats?.special;
+      if (m.id >= roster.length && !specialAllowed) return;
       if(requestedRules.bestOf!==m.bestOf) { send(ws,{type:"error",error:"Ruleset and match format disagree"}); return; }
       const sameRules=JSON.stringify(requestedRules)===JSON.stringify(r.ruleset);
       if (i === 0) {
         r.stage = m.stage;
         r.bestOf = m.bestOf;
         r.ruleset = requestedRules;
-        if (!masterAllowed) for (const seat of r.seats) {
-          if (seat?.id === 9) { seat.id = 0; seat.ready = false; }
+        if (!specialAllowed) for (const seat of r.seats) {
+          if (seat && seat.id >= roster.length) { seat.id = 0; seat.ready = false; }
         }
       }
       if (!s.ready) {
@@ -319,11 +319,6 @@ wss.on("connection", (ws, req) => {
       }
       r.touched = Date.now();
       if (r.seats.every((p) => p?.ready && p.socket)) {
-        if (r.ruleset.preset === "challenge-master" && (Number(r.seats[0]!.id === 9) + Number(r.seats[1]!.id === 9) !== 1)) {
-          r.seats.forEach((p) => { if (p) p.ready = false; });
-          lobby(r);
-          return;
-        }
         const matchRules={...r.ruleset,seed:Math.min(0x7fffffff,r.ruleset.seed+r.match)};
         r.line = new Timeline(
           create(r.seats[0]!.id, r.seats[1]!.id, false, r.stage, r.bestOf, r.seats.map((p) => p!.costume), undefined, matchRules),

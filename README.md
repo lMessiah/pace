@@ -42,7 +42,17 @@ Change key bindings in Settings; Up and Jump can share one physical key. Trainin
 
 Matches can be best of one, three or five. Standard stays at 100 HP, 90 seconds and best of three. CPU and private online matches also offer One Cut, Blitz, Endurance, Iron Duel, Mirror, King of the Hill, Classic, Random Duel and bounded custom rules. Non-Standard CPU/online matches do not affect standard statistics.
 
-Tutorial and the 24-objective Dojo use Karasu Tengu for concise coaching. Dojo fixed challenges award Gold; CPU duels award medals by difficulty. Progress is saved locally for guests. Training remains an unrestricted sandbox. Settings > Schools & Fighters lists exact character differences and the shared baseline.
+Tutorial and the 26-objective Dojo use Karasu Tengu for concise coaching. Dojo fixed challenges award Gold; CPU duels award medals by difficulty. Progress is saved locally for guests. Training remains an unrestricted sandbox. Settings > Schools & Fighters lists exact character differences and the shared baseline.
+
+## Version 1.8.0
+
+Face Hibiki in **Borrowed Time**, the penultimate Dojo trial. Each hit adds half a slow stack. Forward, up and down tilts add a full stack and grant 1.5× hitstun. Launch speed starts at 82% for a half stack and drops to 65%, 50% and 35% at each full stack until recovery. Steer during hitstop to take advantage of stronger DI. Press Attack while shielding to counter. The first 10 frames catch a strike and freeze the attacker for 46 frames. A missed counter takes 34 frames in total.
+
+Fairy can still float with Down then Up in the air. Accounts with cheats can add a double tap or hold of Jump in Settings. Enable Special Characters to play as Karasu, Hibiki or Fairy.
+
+Standard match stats now track damage-free wins, rounds won with 5 HP or less, 6+ and 10+ hit combos and successful time counters. These totals start with new results.
+
+Cloudflare deployments need the new `drizzle/0006_hibiki_seat.sql` migration before accepting Hibiki online.
 
 ## Project guides
 

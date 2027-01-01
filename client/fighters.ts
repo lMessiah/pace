@@ -7,7 +7,7 @@ import {
   bladeRadius,
   galeShoulder,
 } from "../shared/geometry";
-import { fairyId, tokiId, rules, hasGaleForce, isKarasu, breakArmorActive } from "../shared/sim";
+import { hibikiId, fairyId, tokiId, rules, hasGaleForce, isKarasu, breakArmorActive } from "../shared/sim";
 import type { Fighter, Blade } from "../shared/api";
 const { sin, cos, round: r, min, max, abs } = Math;
 const dyes = [
@@ -113,6 +113,12 @@ faces[fairyId] = [
   "  m   m   m   ", "  #mgglggm#   ", " #ggllllggg#  ", "#gglllggghgg# ",
   "#gglgghhffhg# ", "#hggghfffffh# ", "#hghffeffefh# ", "lhhfffwffwfhhl",
   " lhfssffffshl ", " #ghfffbffhg# ", " #hggffffggh# ", "  #hgsssshg#  ",
+];
+dyes[hibikiId] = ["#191635","#463478","#e7ae4b","#fff2b0","#161332","#775294","#67eee0"];
+faces[hibikiId] = [
+  "      mmm     ", "    ##mgm##   ", "   #mglllgm#  ", "  #mlllellllm# ",
+  "  #lllleelll# ", "  #mlllllllm# ", "  #hmglllgmh# ", "  #hhmmmmmhh# ",
+  "  #hfefffefh# ", "  #gfwfffwfg# ", "   #ggbbbgg#  ", "    #mmmmm#   ",
 ];
 const costumeDyes = [
   null,
@@ -426,8 +432,8 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
   const brace = s === "victoryLand", perfect = s === "perfect";
   const finish = brace || perfect ? finishPose(id, t, brace) : undefined;
   const {dip, lean:baseLean, spin} = stance(f);
-  const duck = finish?.dip ?? dip;
-  const lean = f.flick ? -3 : finish?.lean ?? (baseLean + (galePlant ? 4 : 0));
+  const duck = f.recoil && !air ? max(0, 7 - r(f.t / 4)) : finish?.dip ?? dip;
+  const lean = f.recoil ? (air ? -5 : 4) : f.flick ? -3 : finish?.lean ?? (baseLean + (galePlant ? 4 : 0));
   const bob =
     duck +
     (walk
@@ -451,6 +457,29 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
   if (id === 9 && s === "masterVanish") c.globalAlpha = Math.max(0, f.left / 30);
   c.translate(x, y);
   c.scale(face, 1);
+  if (f.recoil && air) {
+    c.rotate(-.16 - .28 * sin(min(1,t/13)*Math.PI));
+    for (let j=0; j<3; j++) {
+      const px = -12 + j*10, py = -32 + (t*3+j*5)%13;
+      line(c, id===9 ? "#b9a2ff" : aqua, px, py, px+3, py-8);
+    }
+  }
+  if (id === hibikiId || f.slowStacks || s === "timeLock" || s === "counter") {
+    const active = s === "timeLock" || s === "counter" || !!f.slowStacks;
+    const radius = active ? 23 : 14, cy = active ? -16 : -22;
+    const color = active ? "#72ffef" : gold;
+    ring(c, "#352251", 0, cy, radius+1);
+    ring(c, color, 0, cy, radius);
+    for (let j=0; j<12; j++) {
+      const a = j*Math.PI/6, inner = radius - (j%3 ? 2 : 5);
+      line(c,j%3 ? color : light,inner*cos(a),cy+inner*sin(a),radius*cos(a),cy+radius*sin(a));
+    }
+    const a = s==="timeLock" ? -Math.PI/2 : active ? -t*.19 : time*.001;
+    line(c, color, 0, cy, (radius-2)*cos(a),cy+(radius-2)*sin(a),2);
+    line(c, gold, 0, cy, -8, cy-8,2);
+    const stacks = f.slowStacks || 0;
+    for (let j = 0; j < stacks; j++) box(c, gold, j*5-6, cy-radius-5, stacks-j < 1 ? 1 : 3, 3);
+  }
   if (id === fairyId) {
     const span = perfect ? 19 + r(6 * sin(t * .48)) : 15 + r(4 * sin(time * .018));
     for (const side of [-1, 1]) {
@@ -753,6 +782,20 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
       line(c, light, px - side * 4, py + 4, px + side, py + 3);
       line(c, aqua, px + side, py + 3, px - side * 3, py + 8);
       box(c, light, px + side * 3, py, 2, 2);
+    }
+  }
+  if (f.electric) {
+    for (let j=0; j<4; j++) {
+      let a = time*.013 + j*Math.PI/2;
+      let px=x+shieldRadius*cos(a), py=y-15+shieldRadius*sin(a);
+      for(let k=1;k<=6;k++){
+        a+=.16;
+        const radius=shieldRadius + (k%2 ? 3 : -2);
+        const nx=x+radius*cos(a), ny=y-15+radius*sin(a);
+        line(c,"#5986ff",px,py,nx,ny,3);
+        line(c,k%2 ? light : "#fff49e",px,py,nx,ny);
+        px=nx; py=ny;
+      }
     }
   }
   if (guard) {

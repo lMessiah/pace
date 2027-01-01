@@ -20,7 +20,7 @@ const STANDARD_RULES = { preset:"standard", hp:[100,100], timer:5400, bestOf:3, 
 const safeJson = (value) => { try { return JSON.parse(value || "{}"); } catch { return {}; } };
 function rulesFor(raw) {
   if (!raw || typeof raw !== "object") raw = {};
-  const presets = ["standard","one-cut","blitz","endurance","iron-duel","mirror","king-of-the-hill","classic","random-duel","custom","challenge-master"];
+  const presets = ["standard","one-cut","blitz","endurance","iron-duel","mirror","king-of-the-hill","classic","random-duel","custom"];
   const p = presets.includes(raw.preset) ? raw.preset : "standard";
   const out = { ...STANDARD_RULES, preset:p, hp:[100,100] };
   if (p === "one-cut") out.hp=[1,1];
@@ -162,7 +162,7 @@ async function roomAPI(request, env, action) {
           !Array.isArray(payload.pending) || !Array.isArray(payload.held)) return fail("Invalid checkpoint");
     } else if (!Array.isArray(payload) || payload.length > 32 ||
         payload.some(p => !Number.isSafeInteger(p?.seq) || !Number.isSafeInteger(p.frame) ||
-          !Number.isInteger(p.mask) || p.mask < 0 || p.mask > 511)) return fail("Invalid inputs");
+          !Number.isInteger(p.mask) || p.mask < 0 || p.mask > 2047)) return fail("Invalid inputs");
     const data = JSON.stringify({match:m.match, build:m.build, protocol:m.protocol, at:now, payload});
     const result = await env.DB.prepare(
       "UPDATE pace_seats SET relay=? WHERE code=? AND seat_key=? AND EXISTS (SELECT 1 FROM pace_rooms WHERE code=? AND match_no=?)"
@@ -224,7 +224,7 @@ async function roomAPI(request, env, action) {
     return lobby ? json(lobby) : fail("Room expired", 404);
   }
   if (action === "select") {
-    if (!Number.isInteger(m.id) || m.id < 0 || (m.id > 9 && m.id !== 12) || !Number.isInteger(m.stage) || m.stage < 0 || m.stage > 14 || ![1,3,5].includes(m.bestOf) || !Number.isInteger(m.costume) || m.costume < 0 || m.costume > 3)
+    if (!Number.isInteger(m.id) || m.id < 0 || (m.id > 9 && m.id !== 12 && m.id !== 13) || !Number.isInteger(m.stage) || m.stage < 0 || m.stage > 14 || ![1,3,5].includes(m.bestOf) || !Number.isInteger(m.costume) || m.costume < 0 || m.costume > 3)
       return fail("Invalid selection");
     const room = await env.DB.prepare("SELECT stage, best_of, rules_json, started FROM pace_rooms WHERE code=?").bind(m.code).first();
     if (!room || room.started) return fail("The match is already in progress", 409);
@@ -235,14 +235,14 @@ async function roomAPI(request, env, action) {
     }
     if(requestedRules.bestOf!==m.bestOf)return fail("Ruleset and match format disagree");
     const active = seat.seat === 0 ? requestedRules : roomRules;
-    const masterAllowed = active.preset === "challenge-master" || active.cheats?.special;
-    if(m.id===9 && !masterAllowed)return fail("Enable Special Characters or Challenge the Master to select Karasu");
+    const specialAllowed = active.cheats?.special;
+    if(m.id>=9 && !specialAllowed)return fail("Enable Special Characters to select this fighter");
     const requestedJson=JSON.stringify(requestedRules);
     const roomJson=JSON.stringify(roomRules);
     if(seat.seat===0 && requestedJson!==roomJson){
       await env.DB.batch([
         env.DB.prepare("UPDATE pace_rooms SET rules_json=?, touched=? WHERE code=?").bind(requestedJson,now,m.code),
-        ...(!masterAllowed ? [env.DB.prepare("UPDATE pace_seats SET fighter=0, ready=0 WHERE code=? AND fighter=9").bind(m.code)] : []),
+        ...(!specialAllowed ? [env.DB.prepare("UPDATE pace_seats SET fighter=0, ready=0 WHERE code=? AND fighter>=9").bind(m.code)] : []),
       ]);
     }
     if (seat.seat === 0 && room.stage !== m.stage) {
@@ -260,12 +260,6 @@ async function roomAPI(request, env, action) {
     await env.DB.prepare("UPDATE pace_seats SET fighter=?, costume=?, ready=?, last_seen=? WHERE code=? AND seat=? AND ready=0")
       .bind(m.id, m.costume, m.ready === true && selectionMatchesRoom ? 1 : 0, now, m.code, seat.seat)
       .run();
-    if(active.preset==="challenge-master"){
-      const picks=await env.DB.prepare("SELECT fighter, ready FROM pace_seats WHERE code=? ORDER BY seat").bind(m.code).all();
-      if(picks.results?.length===2&&picks.results.every((p)=>p.ready)&&Number(picks.results[0].fighter===9)+Number(picks.results[1].fighter===9)!==1){
-        await env.DB.prepare("UPDATE pace_seats SET ready=0 WHERE code=?").bind(m.code).run();
-      }
-    }
     const started = await env.DB.prepare(
       "UPDATE pace_rooms SET started=1, match_no=match_no+1, touched=? WHERE code=? AND started=0 AND (SELECT COUNT(*) FROM pace_seats WHERE code=? AND ready=1)=2",
     )

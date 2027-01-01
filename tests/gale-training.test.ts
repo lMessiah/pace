@@ -22,7 +22,7 @@ const cheats = {
   gravity: 0.5,
 };
 function match(id: number, enabled = false) {
-  const rules = presetRules(id === karasuId ? "challenge-master" : "standard");
+  const rules = presetRules("standard");
   if (enabled) rules.cheats = cheats;
   const g = create(id, 1, !enabled, 1, 3, [0, 0], undefined, rules);
   g.phase = "fight";

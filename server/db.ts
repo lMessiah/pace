@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import argon2 from "argon2";
 import type { Express, Request } from "express";
-import { roster, fairyId } from "../shared/sim";
+import { roster, hibikiId, fairyId } from "../shared/sim";
 
 const file = process.env.DB_PATH || "data/pace.db";
 mkdirSync(dirname(file), { recursive: true });
@@ -90,13 +90,14 @@ export function record(
   function add(key: string, n: number) {
     totals[key] = (totals[key] || 0) + n;
   }
+  if (won && stats.received === 0) add("perfects", 1);
   add("games", 1);
   add("games" + id, 1);
   add("wins", +won);
   add("wins" + id, +won);
   totals.streak = won ? (totals.streak || 0) + 1 : 0;
   totals.best = Math.max(totals.best || 0, totals.streak);
-  for (const key of "dealt received sword combos sweet escapes blocks breaks techs".split(
+  for (const key of "dealt received sword combos sixes tens counters closeWins sweet escapes blocks breaks techs".split(
     " ",
   )) {
     const n = stats[key];
@@ -145,7 +146,7 @@ export function accounts(app: Express) {
       name &&
       Number.isInteger(id) &&
       id >= 0 &&
-      (id < roster.length || id === fairyId) &&
+      (id < roster.length || id === fairyId || id === hibikiId) &&
       typeof won === "boolean" &&
       stats &&
       typeof stats === "object" &&

@@ -1,7 +1,7 @@
 import { inputMask } from "../shared/input";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { create, step, presetRules } from "../shared/sim";
+import { create, step, normalizeRules, presetRules } from "../shared/sim";
 import { K } from "../shared/api";
 import { zenCourtyardStage } from "../shared/stage";
 import { bot, grandmaster } from "../shared/cpu";
@@ -61,7 +61,7 @@ test("boss and playable teleports share 60/30/10 odds and track the rival at rea
     let bossRoute: number | undefined;
     for (const boss of [true, false]) {
       const g = create(boss ? 0 : 9, boss ? 9 : 0, false, 0, 3, [0,0], undefined,
-        presetRules(boss ? "standard" : "challenge-master", seed));
+        normalizeRules({seed, cheats:boss ? undefined : {special:true}}));
       g.phase = "fight";
       g.masterTeleportNext = 1;
       const master = g.p[boss ? 1 : 0], rival = g.p[boss ? 0 : 1];
@@ -88,7 +88,7 @@ test("boss and playable teleports share 60/30/10 odds and track the rival at rea
 });
 
 test("Challenge CPU triggers teleport and avoids a blocked rear landing", () => {
-  const g = create(0,9,false,0,3,[0,0],undefined,presetRules("challenge-master"));
+  const g = create(0,9,false,0,3,[0,0],undefined,normalizeRules({cheats:{special:true}}));
   g.phase = "fight";
   g.masterTeleportNext = 0;
   step(g,0,grandmaster(1)(g,1));
@@ -229,7 +229,7 @@ test("guard commitments are identical against an attack, a feint and an idle opp
 });
 
 for (const taps of [0,1,2,3,5]) test(`Master seal accepts ${taps} taps and caps at three`, () => {
-  const g = create(0,9,false,0,3,[0,0],undefined,presetRules("challenge-master"));
+  const g = create(0,9,false,0,3,[0,0],undefined,normalizeRules({cheats:{special:true}}));
   g.phase = "fight";
   const [player,boss] = g.p, ai = grandmaster(1);
   player.x = 210;
@@ -255,7 +255,7 @@ for (const taps of [0,1,2,3,5]) test(`Master seal accepts ${taps} taps and caps 
 
 test("Challenge teleport requires a fresh attack with shield on either side",()=>{
   for (const i of [0,1]) {
-    const g=create(i?0:9,i?9:0,false,2,3,[0,0],undefined,presetRules("challenge-master"));
+    const g=create(i?0:9,i?9:0,false,2,3,[0,0],undefined,normalizeRules({cheats:{special:true}}));
     g.phase="fight";
     const press=(key:number)=>step(g,i?0:key,i?key:0);
     for(let n=0;n<400;n++) press(0);
@@ -272,7 +272,7 @@ test("remapped teleport works on both sides, grounded and airborne, in either ke
     const bindings = ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyZ",attack,shield];
     const guard = inputMask(shield, bindings), cut = inputMask(attack, bindings);
     for (const seat of [0,1]) for (const air of [false,true]) for (const first of [0,guard,cut]) {
-      const g = create(seat ? 0 : 9, seat ? 9 : 0, false, 0, 3, [0,0], undefined, presetRules("challenge-master"));
+      const g = create(seat ? 0 : 9, seat ? 9 : 0, false, 0, 3, [0,0], undefined, normalizeRules({cheats:{special:true}}));
       g.phase = "fight";
       const boss = g.p[seat];
       const press = (key:number) => step(g, seat ? 0 : key, seat ? key : 0);
@@ -292,7 +292,7 @@ test("remapped teleport works on both sides, grounded and airborne, in either ke
 
 test("boss and playable Karasu can use Gale repeatedly without spending charges", () => {
   for (const boss of [true, false]) {
-    const g = boss ? create(0, 9) : create(9, 0, false, 0, 3, [0,0], undefined, presetRules("challenge-master"));
+    const g = boss ? create(0, 9) : create(9, 0, false, 0, 3, [0,0], undefined, normalizeRules({cheats:{special:true}}));
     g.phase = "fight";
     g.masterTeleportNext = 1000;
     const karasu = g.p[boss ? 1 : 0];
@@ -354,7 +354,7 @@ test("Karasu commits to a full jump when chasing a high opponent", () => {
 
 test("Karasu uses grounded Fudō on either seat and in the Grandmaster arena", () => {
   for (const seat of [0,1]) for (const playable of [false,true]) {
-    const rules = presetRules(playable ? "challenge-master" : "standard");
+    const rules = normalizeRules({cheats:playable ? {special:true} : undefined});
     const g = create(seat ? 3 : 9,seat ? 9 : 3,false,playable ? 1 : zenCourtyardStage,3,[0,0],undefined,rules);
     g.phase = "fight";
     g.p[1].x = g.p[0].x + 18;

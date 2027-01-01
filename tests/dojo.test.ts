@@ -6,18 +6,19 @@ import { fairyStage, clockStage, stages, platforms, zenCourtyardStage, zenGarden
 import { dojoChallenges, dojoTrialsCleared, newDojoRun, observeDojo } from "../client/dojo";
 import { createDojoOpponent } from "../client/dojo-opponent";
 
-test("Dojo defines 25 categorized objectives with fixed gold, four CPU medal levels, and a final trial with optional preparation", () => {
-  assert.equal(dojoChallenges.length, 25);
+test("Dojo defines 26 categorized objectives with fixed gold, four CPU medal levels, and a final trial with optional preparation", () => {
+  assert.equal(dojoChallenges.length, 26);
   assert.equal(dojoChallenges.some((c) => c.id === "unbroken"), false);
   assert.equal(dojoChallenges.some((c) => c.id === "breadth"), false);
   assert.deepEqual([...new Set(dojoChallenges.map((c) => c.category))], ["Precision", "Movement", "Offense", "Defense", "Trials"]);
   assert.equal(dojoChallenges.filter((c) => c.kind === "fixed").length, 14);
-  assert.equal(dojoChallenges.filter((c) => c.kind === "duel").length, 11);
+  assert.equal(dojoChallenges.filter((c) => c.kind === "duel").length, 12);
   assert.ok(dojoChallenges.every((c) => c.target > 0 && c.objective && c.tip));
   const medals=Object.fromEntries(dojoChallenges.filter(c=>c.id!=="grandmaster").map(c=>[c.id,{medal:1}]));
   assert.equal(dojoTrialsCleared(medals),true);
   delete medals.needle;
   assert.equal(dojoTrialsCleared(medals),false);
+  assert.equal(dojoChallenges.at(-2)?.id,"hibiki");
   assert.equal(dojoChallenges.at(-1)?.id,"grandmaster");
 });
 

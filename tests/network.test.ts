@@ -150,7 +150,7 @@ test("Reject backdating, future flooding, invalid masks and duplicates", () => {
   for (const [seq, frame, mask] of [
     [1, 0, 1],
     [2, 18, 0],
-    [3, 1, 512],
+    [3, 1, 2048],
     [4, 1, -1],
     [5, 1, 1.5],
   ])

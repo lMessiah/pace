@@ -64,7 +64,7 @@ test("nine fighters have one configured strength and weakness and exact derived 
   near(bladeMultiplier(2, 0), 1.2);
   near(bladeMultiplier(2, .5), 1);
   near(bladeMultiplier(2, 1), 1);
-  assert.equal(roster[3].shieldstunInflicted, 1.2);
+  assert.equal(roster[3].shieldstunInflicted, 1.45);
   assert.equal(roster[3].groundDash, .85);
   assert.equal(roster[5].jumps, 2);
   assert.equal(roster[5].airShield, true);
@@ -461,14 +461,14 @@ test("a Mountain shield reduces both sides' sword pushback by ninety percent", (
   near(iwa.vx, 0.275);
   near(daigo.vx, -0.135);
 });
-test("Kaze's shield bash is −5f on block, including against a Mountain shield", () => {
+test("Kaze's shield bash is −16f on block, including against a Mountain shield", () => {
   const g = create(7, 6, true, 1), [kaze, daigo] = g.p;
   kaze.x = 200; daigo.x = 216; daigo.state = "shield"; daigo.prev = S;
   step(g, K.dash | S, S);
   until(g, () => g.events.some((e) => e.type === "galeBlock"), K.dash, S);
   assert.equal(kaze.state, "galeRecovery");
   assert.equal(daigo.guard, 7, "Gale keeps its pre-existing shieldstun value");
-  assert.equal(kaze.left, 15, "7f shieldstun + 3f release + 5f disadvantage");
+  assert.equal(kaze.left, 26, "7f shieldstun + 3f release + 16f disadvantage");
   near(daigo.vx, 0.275);
   near(kaze.vx, -0.135);
   run(g, g.stop, K.dash, 0);
@@ -478,16 +478,16 @@ test("Kaze's shield bash is −5f on block, including against a Mountain shield"
     if (defenderReady < 0 && daigo.state !== "shield" && daigo.state !== "release") defenderReady = frame;
     if (attackerReady < 0 && kaze.state !== "galeRecovery") attackerReady = frame;
   }
-  assert.ok(attackerReady - defenderReady >= 4 && attackerReady - defenderReady <= 6, `${attackerReady - defenderReady}f measured advantage`);
+  assert.ok(attackerReady - defenderReady >= 15 && attackerReady - defenderReady <= 17, `${attackerReady - defenderReady}f measured advantage`);
 });
 test("Kaze Fragile Guard multiplies Kaede and Aki shieldstun traits", () => {
   assert.equal(roster[7].shieldstunReceived, 1.3);
-  for (const [attackerId, expected] of [[3, 9], [1, 7]] as const) {
+  for (const [attackerId, expected] of [[3, 11], [1, 7]] as const) {
     const g = create(attackerId, 7, true, 1), [attacker, kaze] = g.p;
     attacker.x = 200; kaze.x = 216; kaze.state = "shield"; kaze.prev = S;
     step(g, A, S);
     until(g, () => g.events.some((event) => event.type === "block"), A, S);
-    assert.equal(kaze.guard, expected, attackerId === 3 ? "Kaede × Kaze = 1.56× shieldstun" : "Aki × Kaze = 1.105× shieldstun");
+    assert.equal(kaze.guard, expected, attackerId === 3 ? "Kaede × Kaze = 1.885× shieldstun" : "Aki × Kaze = 1.105× shieldstun");
     assert.equal(kaze.hp, 100);
   }
 });
@@ -1550,7 +1550,6 @@ test("alternating jabs and lows cannot restart the escape count", () => {
 test("only Daigo's three tilts gain rounded 10% recovery", () => {
   for (const id of [6, 9]) for (const direction of [0, R, U, D]) {
     const g = duel(150, id), f = g.p[0];
-    if (id === 9) g.ruleset.preset = "challenge-master";
     step(g, direction | A, 0);
     const m = moves[f.move];
     const extra = id === 6 && direction ? Math.round(m.recovery * .1) : 0;

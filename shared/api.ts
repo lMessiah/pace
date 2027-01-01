@@ -8,6 +8,7 @@ export const K = {
   shield: 64,
   dash: 128,
   dashKeyOnly: 256,
+  floatDouble: 512, floatHold: 1024,
 };
 export type Point = { x: number; y: number };
 export type Blade = { hand: Point; tip: Point; active: boolean };
@@ -16,6 +17,13 @@ export type Fighter = Point & {
   vx: number;
   vy: number;
   face: number;
+  slowStacks?: number;
+  slowPhase?: number;
+  electric?: number;
+  recoil?: boolean;
+  floatQueued?: boolean;
+  jumpWindow?: number;
+  jumpHeld?: number;
   hp: number;
   shield: number;
   broken: number;
@@ -102,7 +110,7 @@ export type MatchReport = {
   roundBestCombo: number[];
   roundDamage: number[];
 };
-export type RulesetId = "standard" | "one-cut" | "blitz" | "endurance" | "iron-duel" | "mirror" | "king-of-the-hill" | "classic" | "random-duel" | "custom" | "challenge-master";
+export type RulesetId = "standard" | "one-cut" | "blitz" | "endurance" | "iron-duel" | "mirror" | "king-of-the-hill" | "classic" | "random-duel" | "custom";
 export const cheatAccount = (name?: string) => ["targical_j", "dev_n"].includes(name?.toLowerCase() ?? "");
 export type MatchRules = {
   cheats?: {

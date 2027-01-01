@@ -294,13 +294,10 @@ try {
   await q.goto(url + "/?room=" + code);
   try { await q.getByText(/Guest 2/).waitFor({timeout:8000}); }
   catch { console.error("room join diagnostic", {code,host:await p.locator("#ui").innerText().catch(()=>"closed"),guest:await q.locator("#ui").innerText().catch(()=>"closed")}); await q.screenshot({path:"docs/screens/online-join-failed.png"}).catch(()=>{}); throw new Error("Second browser did not join the local room"); }
-  assert.equal(await p.locator("#ruleset option").count(), 11);
+  assert.equal(await p.locator("#ruleset option").count(), 10);
   await p.selectOption("#ruleset", "custom");
   await p.waitForSelector("#ruleHp0");
   await snap(p, "rulesets");
-  await p.selectOption("#ruleset", "challenge-master");
-  await p.waitForFunction(() => document.querySelector("#ui")?.textContent?.includes("one Karasu player"));
-  await snap(p,"challenge-master-rules");
   await p.selectOption("#ruleset", "standard");
   await snap(p, "room");
   await act("pick0");

@@ -75,9 +75,13 @@ test("SQLite survives restart, rejects duplicate names, invalidates a logged out
     },
     cookie,
   );
+  await first.api("cpu", {id: 13, won: true, stats: {received: 0, sixes: 2, tens: 1}}, cookie);
   await stop(first.proc);
   const { api, proc } = await start();
   const me = await (await api("me", {}, cookie)).json();
+  assert.equal(me.cpu.perfects, 1);
+  assert.equal(me.cpu.sixes, 2);
+  assert.equal(me.cpu.tens, 1);
   assert.equal(me.cpu.wins2, 1);
   assert.equal(me.cpu.dealt, 200);
   assert.equal(me.cpu.sweet, 3);

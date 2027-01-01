@@ -10,7 +10,6 @@ test("all named rulesets apply their gameplay defaults to the shared simulation"
     ["iron-duel",100,5400,false,true], ["mirror",100,5400,true,true],
     ["king-of-the-hill",100,0,true,true], ["classic",100,5400,true,false],
     ["random-duel",100,5400,true,true],
-    ["challenge-master",100,5400,true,true],
   ];
   for(const [id,hp,timer,shield,airDash] of expected){
     const r=presetRules(id as Parameters<typeof presetRules>[0]);

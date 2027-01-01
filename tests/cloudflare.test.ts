@@ -119,15 +119,15 @@ test("Worker room signaling supports two seats, ready/start, peer offer-answer a
   assert.equal((await relay(guest.key,2,inputs)).body,null);
 });
 
-test("Challenge the Master permits exactly one Karasu seat and keeps ordinary room setup synchronized",async()=>{
+test("Special Characters permits Karasu and Hibiki and keeps ordinary room setup synchronized",async()=>{
   const DB=new LocalD1(), host=(await post(DB,"/api/room/create",{})).body;
   const guest=(await post(DB,"/api/room/join",{code:host.code,key:""})).body;
-  const challenge={preset:"challenge-master",hp:[100,100],timer:5400,bestOf:3,shield:true,airShield:true,aerialJumps:true,airDashing:true,damage:1,knockback:1,randomFighters:false,randomStage:false,seed:77};
+  const challenge={cheats:{special:true},preset:"standard",hp:[100,100],timer:5400,bestOf:3,shield:true,airShield:true,aerialJumps:true,airDashing:true,damage:1,knockback:1,randomFighters:false,randomStage:false,seed:77};
   const lobby=(await post(DB,"/api/room/select",{code:host.code,key:host.key,id:1,ready:false,stage:0,bestOf:3,costume:0,ruleset:challenge})).body;
-  assert.equal(lobby.ruleset.preset,"challenge-master");
+  assert.equal(lobby.ruleset.preset,"standard");
   await post(DB,"/api/room/select",{code:host.code,key:host.key,id:9,ready:true,stage:0,bestOf:3,costume:1,ruleset:challenge});
-  const started=(await post(DB,"/api/room/select",{code:guest.code,key:guest.key,id:4,ready:true,stage:0,bestOf:3,costume:2,ruleset:challenge})).body;
-  assert.equal(started.started,true);assert.deepEqual(started.ids,[9,4]);assert.equal(started.ruleset.preset,"challenge-master");
+  const started=(await post(DB,"/api/room/select",{code:guest.code,key:guest.key,id:13,ready:true,stage:0,bestOf:3,costume:2,ruleset:challenge})).body;
+  assert.equal(started.started,true);assert.deepEqual(started.ids,[9,13]);assert.equal(started.ruleset.preset,"standard");
 });
 
 test("Worker rejects cross-origin and invalid room input", async () => {
@@ -205,4 +205,23 @@ test("Special Characters is public while other cheats stay restricted", async ()
   const reset = (await post(DB,"/api/room/select",{...pick,id:1,ruleset:{}})).body;
   assert.deepEqual(reset.ids,[1,0]);
   assert.deepEqual(reset.ready,[false,false]);
+});
+
+test("Fairy and Hibiki require Special Characters and reset when disabled", async () => {
+  const DB = new LocalD1();
+  const host = (await post(DB,"/api/room/create",{})).body;
+  const guest = (await post(DB,"/api/room/join",{code:host.code,key:""})).body;
+  for (const id of [12, 13]) {
+    const pick = {code:host.code,key:host.key,id,stage:0,bestOf:3,costume:0,ready:false,ruleset:{}};
+    const select = (data: typeof pick) => post(DB,"/api/room/select",data);
+    assert.equal((await select(pick)).status,400);
+    const enabled = {...pick,ruleset:{cheats:{special:true}}};
+    await select(enabled);
+    const guestPick = {...enabled,key:guest.key,ready:true};
+    assert.deepEqual((await select(guestPick)).body.ids,[id,id]);
+    const reset = (await select({...pick,id:1})).body;
+    assert.deepEqual(reset.ids,[1,0]);
+    assert.deepEqual(reset.ready,[false,false]);
+    assert.equal((await select(guestPick)).status,400);
+  }
 });
