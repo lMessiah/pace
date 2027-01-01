@@ -96,6 +96,12 @@ export function finishPose(id: number, t: number, landing: boolean) {
       return pose(-3 * lift + 10 * bow, 5 * bow, 8 + 4 * lift,
         -18 - 3 * lift + 6 * bow, -33 - 57 * ease(0, 6) + 360 * sweep + 75 * bow, 12 * hop);
     }
+    case 13: { // Hibiki reverses the dial, locks midnight and salutes.
+      const wind = ease(0, 10), rewind = ease(10, 28), salute = ease(46, 14);
+      return pose(5 * wind - 8 * rewind + 3 * salute, 4 * (wind - rewind) - 2 * salute,
+        8 + 6 * wind - 7 * salute, -18 + 5 * wind - 15 * rewind + 6 * salute,
+        -33 + 33 * wind - 450 * rewind - 36 * salute);
+    }
     case 12: { // Fairy takes flight, drawing a spiral before pointing to a firefly.
       const rise = ease(5, 28), flourish = ease(8, 36);
       return pose(-3 * rise, 2 * (lift - rise), 8 + 5 * rise,

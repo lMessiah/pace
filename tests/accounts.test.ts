@@ -145,4 +145,10 @@ test("SQLite survives restart, rejects duplicate names, invalidates a logged out
     legacy,
   );
   check.close();
+  assert.equal((await migrated.api("takeover",{code:"KeyL"},nextCookie)).status,403);
+  const dev=await migrated.api("register",{...creds,username:"dev_n"});
+  const devCookie=dev.headers.get("set-cookie")!.split(";")[0];
+  assert.equal((await dev.json()).takeover,"KeyT");
+  assert.equal((await migrated.api("takeover",{code:"KeyL"},devCookie)).status,200);
+  assert.equal((await (await migrated.api("me",{},devCookie)).json()).takeover,"KeyL");
 });

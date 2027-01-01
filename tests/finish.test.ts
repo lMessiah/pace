@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { create, step, rules, roster, karasuId, tokiId, fairyId } from "../shared/sim";
+import { create, step, rules, roster, karasuId, tokiId, fairyId, hibikiId } from "../shared/sim";
 import { K } from "../shared/api";
 
 function finish(id: number, hp = 100, seat = 0) {
@@ -51,7 +51,7 @@ test("landing interrupts an aerial, braces for 20 frames and resumes the appropr
 
 test("all fighters’ perfect wins have distinct animation and deterministic playback", () => {
   const signatures = new Set<string>();
-  const ids = [...roster.map(f => f.id), karasuId, tokiId, fairyId];
+  const ids = [...roster.map(f => f.id), karasuId, tokiId, fairyId, hibikiId];
   for (const id of ids) {
     const g = finish(id);
     step(g, 0, 0);

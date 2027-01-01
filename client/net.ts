@@ -15,7 +15,7 @@ import { normalizeRules } from "../shared/sim";
 import { ApiResponseError, readJsonResponse } from "./http";
 
 export type Stats = Record<string, number>;
-export type Profile = { username: string; cpu: Stats; online: Stats };
+export type Profile = { takeover?: string; username: string; cpu: Stats; online: Stats };
 export async function account(
   action = "me",
   data = {},

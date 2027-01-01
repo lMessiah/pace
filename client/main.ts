@@ -1,3 +1,4 @@
+import { perfectCPU } from "../shared/perfect";
 import "./style.css";
 import { normalizeRules, create, step, roster, schools, schoolPassives, fighterConfig, fighterStats, bladeMultiplier, presetRules, rulesetNames, rules, hibikiId, fairyId, tokiId, karasuId } from "../shared/sim";
 import { cheatAccount } from "../shared/api";
@@ -245,7 +246,16 @@ modal.oncancel = (e) => {
   e.preventDefault();
   close();
 };
+const sharedPilot = location.hostname === "pace-terrace-duel.homelessalex.chatgpt.site";
+const canPilot = () => (sharedPilot || profile?.username.toLowerCase() === "dev_n") && (mode==="cpu" || !!net);
+let pilot=false, bindingPilot=false, autopilot=perfectCPU();
+let takeover="KeyT";
+if(sharedPilot) try {
+  const code=localStorage.getItem("pace.takeover");
+  if(code && /^Key[A-Z]$/.test(code)) takeover=code;
+} catch {}
 function home() {
+  pilot=bindingPilot=false;
   close();
   $("tenguCoach")?.remove();
   net?.close();
@@ -260,7 +270,7 @@ function home() {
   bar.innerHTML = "";
   history.replaceState(null, "", "/");
   ui.innerHTML =
-    '<span class="homeVersion">version 1.8.0</span><nav>' +
+    '<span class="homeVersion">version 1.8.1</span><nav>' +
     ["Play Online", "Play CPU", "Training", "Tutorial", "Dojo"]
       .map((s, i) =>
         btn(["online", "cpu", "training", "tutorial", "dojo"][i], icon(i % icons.length) + s, i ? "" : "primary"),
@@ -626,7 +636,7 @@ function lobby() {
  }
  ${rulesPanel}<div class="costumePick">B · Fighter &nbsp; V · Costume ${pref.costume + 1}/4 &nbsp; Enter · ${n ? "Ready" : "Start"}</div>${fighterGrid(specials, !!cheats?.special, other, !n || n.connected[1 - n.i])}${selectedFighterSummary(selected,activeRules)}
  <div class="maps">${stages.map((s, i) => btn("stage" + i, `<canvas width="240" height="135"></canvas>${s}`, !activeRules.randomStage && i === show ? "active" : "")).join("")}${btn("stageRandom", '<span class="randomMap">?</span>Random each round', activeRules.randomStage ? "active" : "")}</div>
- <div class="row">${btn("home", "Back")}${btn("start", n ? (n.ready[n.i] ? "Locked in" : "Ready") : mode === "cpu" ? "Start match" : "Start training", "primary")}</div>`;
+ <div class="row">${btn("home", "Back")}${canPilot()?btn("pilot","Perfect CPU · "+(pilot?"On":"Off"),pilot?"active":"")+btn("takeover",bindingPilot?"Press A–Z":"Take over · "+takeover.slice(3)):""}${btn("start", n ? (n.ready[n.i] ? "Locked in" : "Ready") : mode === "cpu" ? "Start match" : "Start training", "primary")}</div>`;
   if (n?.ready[n.i]) {
     ui.querySelectorAll<HTMLButtonElement>('[data-action^="pick"], [data-action="start"]').forEach(button => button.disabled = true);
   }
@@ -738,6 +748,7 @@ function menu() {
 }
 async function accountView(tab = "online") {
   profile = await account();
+  if(!sharedPilot) takeover=profile?.takeover ?? "KeyT";
   if (!profile)
     return popup(
       "Account",
@@ -806,6 +817,12 @@ async function action(a: string) {
     startTutorial(a.slice(13));
     return;
   }
+  if(canPilot() && (a==="pilot" || a==="takeover")){
+    bindingPilot=a==="takeover";
+    if(a==="pilot"){pilot=!pilot;autopilot=perfectCPU();}
+    return lobby();
+  }
+  if(a==="start") bindingPilot=false;
   if (a.startsWith("stage")) {
     if (!net?.i) {
       const randomStage = a === "stageRandom";
@@ -962,6 +979,7 @@ async function action(a: string) {
       return auth(a);
     case "logout":
       await account(a);
+      pilot=bindingPilot=false;
       profile = null;
       return close();
     case "full":
@@ -1086,6 +1104,25 @@ function mask(code: string) {
 }
 window.addEventListener("pointerdown", unlock);
 window.onkeydown = (e) => {
+  if(canPilot() && !modal.open && !e.ctrlKey && !e.metaKey && !e.altKey){
+    if(bindingPilot && !game && /^Key[A-Z]$/.test(e.code)){
+      bindingPilot=false;
+      takeover=e.code;
+      if(sharedPilot){
+        try { localStorage.setItem("pace.takeover",takeover); } catch { notice("Binding lasts until reload"); }
+      } else {
+        account("takeover",{code:takeover}).catch(error);
+      }
+      e.preventDefault();
+      return lobby();
+    }
+    if(game && pilot && e.code===takeover){
+      pilot=false;
+      e.preventDefault();
+      notice("Human control");
+      return;
+    }
+  }
   unlock();
   const quickMenu = !modal.open && !e.altKey && !e.ctrlKey && !e.metaKey &&
     !(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement);
@@ -1208,6 +1245,7 @@ function tick() {
   down.forEach((k) => (input |= mask(k)));
   if (pref.floatMode && floatOptions()) input |= pref.floatMode === 1 ? K.floatDouble : K.floatHold;
   if (pref.dashMode === "key") input |= K.dashKeyOnly;
+  if(pilot && canPilot()) input=autopilot(game,net?.i??0);
   if(mode==="tutorial"&&tutorialDemoFrames){
     input=tutorialDemoFrames[tutorialDemoIndex++]??0;
     if(tutorialDemoIndex>=tutorialDemoFrames.length)tutorialDemoFrames=null;
@@ -1393,7 +1431,7 @@ if (!invite) {
 home();
 if (!accountUnavailable)
   account()
-    .then((p) => (profile = p))
+    .then((p) => { profile=p; if(!sharedPilot) takeover=p?.takeover ?? "KeyT"; })
     .catch(() => {});
 if (invite && /^[a-z0-9]{4,8}$/i.test(invite)) room(invite.toUpperCase());
 requestAnimationFrame(draw);

@@ -52,6 +52,7 @@ if (version === 1) {
   }
 }
 
+db.exec("CREATE TABLE IF NOT EXISTS pilot_keys(name TEXT PRIMARY KEY COLLATE NOCASE REFERENCES users(name), code TEXT NOT NULL)");
 export const token = () => randomBytes(32).toString("hex");
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const cookie = (r: { headers: { cookie?: string } }) =>
@@ -74,6 +75,9 @@ function profile(name?: string) {
     .get(name)!;
   return {
     username: name,
+    ...(name.toLowerCase()==="dev_n" ? {
+      takeover: db.prepare("SELECT code FROM pilot_keys WHERE name=?").get(name)?.code ?? "KeyT"
+    } : {}),
     cpu: JSON.parse(String(row.cpu)),
     online: JSON.parse(String(row.online)),
   };
@@ -138,7 +142,13 @@ export function accounts(app: Express) {
       db.prepare("DELETE FROM sessions WHERE token=?").run(cookie(req));
     const { username, password, id, won, stats } = req.body || {};
     if (a === "me") res.json(profile(name));
-    else if (a === "logout") {
+    else if (a === "takeover") {
+      if (!name || name.toLowerCase() !== "dev_n") return fail("Unavailable",403);
+      const code=req.body?.code;
+      if(typeof code!=="string" || !/^Key[A-Z]$/.test(code)) return fail("Invalid key");
+      db.prepare("INSERT OR REPLACE INTO pilot_keys(name,code) VALUES (?,?)").run(name,code);
+      res.json(profile(name));
+    } else if (a === "logout") {
       forget();
       res.clearCookie("pace", options).json(null);
     } else if (

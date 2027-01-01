@@ -314,6 +314,43 @@ function victoryEffects(c: C, id: number, t: number, p: string[]) {
         line(c, light, x, y - 3, x, y + 3);
       }
     }
+  } else if (id === hibikiId) {
+    // Echo the sword angle in two hands. Both stop at twelve on frame 38.
+    const lock = 38, cy = -25;
+    const age = max(0, t - lock);
+    const spread = 1 - (1 - min(1, age / 12)) ** 3;
+    const radius = r(14 + 14 * bloom);
+    const angle = finishPose(id, min(t, lock), false).angle * Math.PI / 180;
+    const mint = "#67eee0";
+    if (age < 12) {
+      c.save();
+      c.globalAlpha *= 1 - spread;
+      disc(c, "#191635bb", 0, cy, radius);
+      ring(c, gold, 0, cy, radius);
+      ring(c, "#775294", 0, cy, radius - 3);
+      for (const a of [angle, (angle + Math.PI / 2) / 5 - Math.PI / 2]) {
+        const length = a === angle ? radius - 2 : radius - 9;
+        line(c, mint, 0, cy, length * cos(a), cy + length * sin(a), 2);
+      }
+      c.restore();
+    }
+    for (let k = 0; k < 12; k++) {
+      const a = k * Math.PI / 6;
+      const major = k % 3 === 0;
+      const d = radius - 2 + spread * (major ? 12 : 7);
+      const x = d * cos(a), y = cy + d * sin(a);
+      const color = major ? gold : mint;
+      const size = major ? 3 : 1;
+      line(c, color, x - size, y, x + size, y);
+      line(c, color, x, y - size, x, y + size);
+      box(c, light, x, y);
+    }
+    if (t >= lock && age < 10) {
+      ring(c, mint, 0, cy, 28 + age * 2);
+      const flare = 10 - age;
+      line(c, light, -flare, cy - 28, flare, cy - 28, 2);
+      line(c, light, 0, cy - 28 - flare, 0, cy - 28 + flare);
+    }
   } else if (id === tokiId) {
     // The blade is the clock's minute hand. The hour marks burst at noon.
     const burst = max(0, t - 38);
@@ -464,7 +501,7 @@ export function drawFighter(c: C, f: Fighter, time: number, costume: number, ent
       line(c, id===9 ? "#b9a2ff" : aqua, px, py, px+3, py-8);
     }
   }
-  if (id === hibikiId || f.slowStacks || s === "timeLock" || s === "counter") {
+  if (!(perfect && id === hibikiId) && (id === hibikiId || f.slowStacks || s === "timeLock" || s === "counter")) {
     const active = s === "timeLock" || s === "counter" || !!f.slowStacks;
     const radius = active ? 23 : 14, cy = active ? -16 : -22;
     const color = active ? "#72ffef" : gold;
